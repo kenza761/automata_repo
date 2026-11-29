@@ -27,7 +27,7 @@ automata = ["py.typed"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["tests"]
+testpaths = ["tests", "automata_extensions"]
 addopts = ["--strict-config", "--strict-markers"]
 
 [tool.coverage.run]
