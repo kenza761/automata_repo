@@ -1,0 +1,10 @@
+This project includes an unmodified copy of automata-lib 9.2.0 in `automata/`.
+
+automata-lib is Copyright (c) 2016-2025 Caleb Evans. Caleb Evans is the
+upstream author; the upstream project lists Eliot W. Robson as a maintainer.
+The source and project information are available at
+https://github.com/caleb531/automata.
+
+automata-lib is distributed under the MIT License. Its license text is
+available in the upstream repository at
+https://github.com/caleb531/automata/blob/v9.2.0/LICENSE.txt.

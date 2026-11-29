@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "automata-extensions"
+version = "0.1.0"
+description = "Educational extensions for automata-lib"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "cached_method>=0.1.0",
+    "frozendict>=2.3.4",
+    "networkx>=2.6.2",
+    "pytest>=8.0",
+    "typing-extensions>=4.5.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["automata", "automata.*", "automata_extensions", "automata_extensions.*"]
+exclude = ["tests", "tests.*"]
+
+[tool.setuptools.package-data]
+automata = ["py.typed"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = ["--strict-config", "--strict-markers"]
+
+[tool.coverage.run]
+omit = ["automata/*", "*/automata/*"]
+
+[tool.ruff]
+extend-exclude = ["automata"]
+
+[tool.black]
+extend-exclude = "/automata/"
+
+[tool.isort]
+skip = ["automata"]
