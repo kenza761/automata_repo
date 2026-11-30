@@ -54,8 +54,15 @@
 | 3.13 | `left_quotient` | OK | 5 | Définition du quotient vérifiée par force brute |
 | 3.14 | `right_quotient` | OK | 5 | Définition et oracle `NFA.right_quotient` |
 | 3.15 | `union` (wrapper réutilisé) | OK | 10 + 200 cas | Force brute jusqu’à longueur 6; DFA aléatoires |
+| 4.1 | `regex_to_nfa`, `ExtendedNFA.from_regex` (Thompson) | OK | 10 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
+| 4.2 | `nfa_to_dfa` | OK | 10 | Force brute jusqu’à longueur 6; NFA source |
+| 4.3 | `dfa_to_regex_by_state_elimination`, `ExtendedDFA.to_regex` | OK | 7 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
+| 4.4 | `dfa_to_regex_by_arden`, `ExtendedDFA.to_regex_arden` | OK | 7 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
+| 4.5 | `regex_to_dfa_by_derivatives` | OK | 10 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
 
 Validation LOT 2 : `python -m pytest` (240 réussis) et
 `python -m pytest --doctest-modules` (282 réussis).
 Validation LOT 3 : `python -m pytest` (315 réussis) et
 `python -m pytest --doctest-modules` (371 réussis).
+Validation LOT 4 : `python -m pytest` (361 réussis) et
+`python -m pytest --doctest-modules` (425 réussis).

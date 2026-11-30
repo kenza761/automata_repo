@@ -1,9 +1,10 @@
 """Extended nondeterministic finite automata."""
 
-from typing import Hashable
+from typing import AbstractSet, Hashable
 
 from automata.fa.nfa import NFA
 from automata.fa.fa import FA
+from typing_extensions import Self
 
 from .base import ExtendedFA
 from .mixins.conversions import _as_nfa, _require_same_alphabet
@@ -26,6 +27,55 @@ def _example_nfa() -> "ExtendedNFA":
 
 class ExtendedNFA(NFA, ExtendedFA):
     """An NFA with the shared extension mixins."""
+
+    @classmethod
+    def from_regex(
+        cls, regex: str, *, input_symbols: AbstractSet[str] | None = None
+    ) -> Self:
+        """Construct an NFA from a regular expression using Thompson's method.
+
+        Parsing and fragment construction delegate to automata-lib's
+        ``NFARegexBuilder``; this wrapper preserves the extended NFA type.
+
+        Parameters
+        ----------
+        regex : str
+            Regular expression in automata-lib syntax.
+        input_symbols : AbstractSet of str, optional
+            Alphabet for the expression. If omitted, symbols are inferred.
+
+        Returns
+        -------
+        Self
+            An NFA accepting the regular-expression language.
+
+        Raises
+        ------
+        InvalidRegexError
+            If the expression is invalid.
+
+        Complexity
+        ----------
+        O(V + E) for the constructed Thompson NFA, excluding parser overhead.
+
+        References
+        ----------
+        Thompson, Programming Techniques: Regular expression search
+        algorithm, 1968.
+
+        Examples
+        --------
+        >>> ExtendedNFA.from_regex("(a|b)*", input_symbols={"a", "b"}).accepts("abba")
+        True
+        """
+        base_nfa = NFA.from_regex(regex, input_symbols=input_symbols)
+        return cls(
+            states=base_nfa.states,
+            input_symbols=base_nfa.input_symbols,
+            transitions=base_nfa.transitions,
+            initial_state=base_nfa.initial_state,
+            final_states=base_nfa.final_states,
+        )
 
     def union(self, other: FA) -> "ExtendedNFA":
         """Return an NFA accepting the union of two languages.

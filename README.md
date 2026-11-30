@@ -28,3 +28,18 @@ place their shared `FA` base in conflicting orders. The extended concrete
 classes therefore put the corresponding automata-lib class first
 (`ExtendedDFA(DFA, ExtendedFA)`, likewise for NFA and GNFA); this preserves
 both inheritance branches and gives a valid method resolution order.
+
+## Regular-expression conversions
+
+`regex_to_nfa` (also available as `ExtendedNFA.from_regex`) constructs a
+Thompson NFA using automata-lib's regex parser. `nfa_to_dfa` performs
+epsilon-aware subset construction. For a DFA, `to_regex()` uses GNFA state
+elimination and `to_regex_arden()` solves the state equations with Arden's
+lemma; both return `None` for the empty language.
+
+`regex_to_dfa_by_derivatives` constructs a complete DFA using Brzozowski
+derivatives. It supports literals, escapes, character classes, wildcards,
+union, intersection, shuffle, concatenation, grouping, and the `*`, `+`, and
+`?` operators. Bounded repetition is not supported by this conversion.
+LOT 4 conversion tests compare languages by enumerating every word through
+length six.

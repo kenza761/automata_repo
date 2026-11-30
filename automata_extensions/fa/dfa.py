@@ -271,6 +271,67 @@ class ExtendedDFA(DFA, ExtendedFA):
         """
         return DFA.minify(self, retain_names=retain_names)
 
+    def to_regex(self) -> str | None:
+        """Return a regular expression using GNFA state elimination.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        str or None
+            An equivalent regular expression, or None for the empty language.
+
+        Complexity
+        ----------
+        O(V**3) state-elimination updates; regex size may grow exponentially.
+
+        References
+        ----------
+        Kleene, Representation of events in nerve nets and finite automata,
+        1956.
+
+        Examples
+        --------
+        >>> _example_partial_dfa().to_regex() is not None
+        True
+        """
+        from automata_extensions.regex.conversions import (
+            dfa_to_regex_by_state_elimination,
+        )
+
+        return dfa_to_regex_by_state_elimination(self)
+
+    def to_regex_arden(self) -> str | None:
+        """Solve DFA state equations with Arden's lemma and return a regex.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        str or None
+            An equivalent regular expression, or None for the empty language.
+
+        Complexity
+        ----------
+        O(V**3) symbolic equation updates; regex size may grow exponentially.
+
+        References
+        ----------
+        Arden, Delayed-logic and finite-state machines, 1961.
+
+        Examples
+        --------
+        >>> _example_partial_dfa().to_regex_arden() is not None
+        True
+        """
+        from automata_extensions.regex.conversions import dfa_to_regex_by_arden
+
+        return dfa_to_regex_by_arden(self)
+
     def distinguishable_pairs(self) -> frozenset[frozenset[Hashable]]:
         """Return pairs of states with different right languages.
 
