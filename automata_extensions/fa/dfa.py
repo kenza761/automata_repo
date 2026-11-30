@@ -1,7 +1,7 @@
 """Extended deterministic finite automata."""
 
+from collections.abc import Hashable
 from itertools import combinations
-from typing import Hashable
 
 from automata.fa.dfa import DFA
 from automata.fa.fa import FA
@@ -9,7 +9,6 @@ from automata.fa.fa import FA
 from .base import ExtendedFA
 from .mixins.conversions import (
     _as_complete_dfa,
-    _example_partial_dfa,
     _require_same_alphabet,
 )
 
@@ -48,7 +47,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().complement().is_complete()
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.complement().is_complete()
         True
         """
         completed = self.to_complete()
@@ -96,7 +104,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().union(_example_partial_dfa()).accepts("a")
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.union(dfa).accepts("a")
         True
         """
         _require_same_alphabet(self, other)
@@ -145,7 +162,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().intersection(_example_partial_dfa()).accepts("a")
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.intersection(dfa).accepts("a")
         True
         """
         _require_same_alphabet(self, other)
@@ -194,7 +220,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().difference(_example_partial_dfa()).is_empty()
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.difference(dfa).is_empty()
         True
         """
         _require_same_alphabet(self, other)
@@ -233,7 +268,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().issubset(_example_partial_dfa())
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.issubset(dfa)
         True
         """
         _require_same_alphabet(self, other)
@@ -266,7 +310,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().minimize().is_minimal()
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.minimize().is_minimal()
         True
         """
         return DFA.minify(self, retain_names=retain_names)
@@ -294,7 +347,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().to_regex() is not None
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.to_regex() is not None
         True
         """
         from automata_extensions.regex.conversions import (
@@ -325,7 +387,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().to_regex_arden() is not None
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.to_regex_arden() is not None
         True
         """
         from automata_extensions.regex.conversions import dfa_to_regex_by_arden
@@ -359,7 +430,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> pairs = _example_partial_dfa().distinguishable_pairs()
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> pairs = dfa.distinguishable_pairs()
         >>> frozenset({"start", "final"}) in pairs
         True
         """
@@ -437,7 +517,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().are_states_distinguishable("start", "final")
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.are_states_distinguishable("start", "final")
         True
         """
         if first not in self.states or second not in self.states:
@@ -472,7 +561,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> len(_example_partial_dfa().myhill_nerode_classes())
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> len(dfa.myhill_nerode_classes())
         2
         """
         distinguishable = self.distinguishable_pairs()
@@ -520,7 +618,16 @@ class ExtendedDFA(DFA, ExtendedFA):
 
         Examples
         --------
-        >>> _example_partial_dfa().is_minimal()
+        >>> from automata_extensions.fa import ExtendedDFA
+        >>> dfa = ExtendedDFA(
+        ...     states=frozenset({"start", "final"}),
+        ...     input_symbols=frozenset({"a", "b"}),
+        ...     transitions={"start": {"a": "final"}, "final": {"a": "final"}},
+        ...     initial_state="start",
+        ...     final_states=frozenset({"final"}),
+        ...     allow_partial=True,
+        ... )
+        >>> dfa.is_minimal()
         True
         """
         return (

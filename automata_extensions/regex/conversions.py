@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Iterable, Iterator
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from typing import AbstractSet, Iterable, Iterator
 
 from automata.fa.dfa import DFA
 from automata.fa.nfa import NFA
@@ -18,7 +19,6 @@ from automata.regex.parser import (
     _handle_escape_sequences,
     process_char_class,
 )
-
 from automata_extensions.fa.dfa import ExtendedDFA
 from automata_extensions.fa.gnfa import ExtendedGNFA
 from automata_extensions.fa.nfa import ExtendedNFA
@@ -405,7 +405,7 @@ def regex_to_nfa(
     ----------
     regex : str
         Regular expression in automata-lib syntax.
-    input_symbols : AbstractSet of str, optional
+    input_symbols : Set of str, optional
         Alphabet for the expression. If omitted, symbols are inferred.
 
     Returns
@@ -656,7 +656,7 @@ def regex_to_dfa_by_derivatives(
     ----------
     regex : str
         Regular expression in the supported syntax.
-    input_symbols : AbstractSet of str, optional
+    input_symbols : Set of str, optional
         Alphabet for wildcard and negated-class expansion. If omitted,
         automata-lib infers it from the expression.
 

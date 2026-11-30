@@ -1,14 +1,14 @@
 """Tests for epsilon-NFA conversions and language constructions."""
 
 import random
+from collections.abc import Callable
 from itertools import product
-from typing import Callable
 
 import networkx as nx
 import pytest
+
 from automata.fa.dfa import DFA
 from automata.fa.nfa import NFA
-
 from automata_extensions import ExtendedDFA, ExtendedNFA
 
 ALPHABET = frozenset({"a", "b"})

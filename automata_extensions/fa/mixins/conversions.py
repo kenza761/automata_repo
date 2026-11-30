@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 from collections import deque
-from typing import TYPE_CHECKING, Callable, Hashable
+from collections.abc import Callable, Hashable
+from typing import TYPE_CHECKING
 
 import networkx as nx
-from automata.fa.fa import FA
 from typing_extensions import Self
+
+from automata.fa.fa import FA
 
 if TYPE_CHECKING:
     from automata.fa.dfa import DFA
     from automata.fa.nfa import NFA
-
     from automata_extensions.fa.dfa import ExtendedDFA
     from automata_extensions.fa.nfa import ExtendedNFA
 
@@ -59,7 +60,6 @@ def _as_complete_dfa(automaton: FA) -> ExtendedDFA:
     from automata.fa.dfa import DFA
     from automata.fa.gnfa import GNFA
     from automata.fa.nfa import NFA
-
     from automata_extensions.fa.dfa import ExtendedDFA
 
     if isinstance(automaton, DFA):

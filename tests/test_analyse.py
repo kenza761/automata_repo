@@ -6,9 +6,9 @@ from typing import Any
 
 import networkx as nx
 import pytest
+
 from automata.fa.dfa import DFA
 from automata.fa.nfa import NFA
-
 from automata_extensions import ExtendedDFA, ExtendedGNFA, ExtendedNFA
 
 
@@ -246,8 +246,7 @@ def test_predecessor_states_matches_direct_incoming_edges(automaton: Any) -> Non
 def test_induced_subautomaton_restricts_states_and_edges(automaton: Any) -> None:
     before = _snapshot(automaton)
     retained = set(automaton.states)
-    if "away" in retained:
-        retained.remove("away")
+    retained.discard("away")
     induced = automaton.induced_subautomaton(frozenset(retained))
 
     assert induced is not automaton

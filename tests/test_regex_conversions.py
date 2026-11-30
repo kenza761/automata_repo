@@ -4,8 +4,8 @@ from itertools import product
 from typing import Any
 
 import pytest
-from automata.fa.nfa import NFA
 
+from automata.fa.nfa import NFA
 from automata_extensions import (
     ExtendedDFA,
     ExtendedNFA,

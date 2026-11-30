@@ -2,11 +2,10 @@
 
 import random
 from itertools import combinations, product
-from typing import Callable
 
 import pytest
-from automata.fa.dfa import DFA
 
+from automata.fa.dfa import DFA
 from automata_extensions import ExtendedDFA
 
 ALPHABET = frozenset({"a", "b"})

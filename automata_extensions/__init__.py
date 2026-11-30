@@ -10,13 +10,13 @@ from .regex import (
 )
 
 __all__ = [
-    "ExtendedFA",
     "ExtendedDFA",
-    "ExtendedNFA",
+    "ExtendedFA",
     "ExtendedGNFA",
-    "regex_to_nfa",
-    "nfa_to_dfa",
-    "dfa_to_regex_by_state_elimination",
+    "ExtendedNFA",
     "dfa_to_regex_by_arden",
+    "dfa_to_regex_by_state_elimination",
+    "nfa_to_dfa",
     "regex_to_dfa_by_derivatives",
+    "regex_to_nfa",
 ]

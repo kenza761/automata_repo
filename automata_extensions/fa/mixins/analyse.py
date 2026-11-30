@@ -1,10 +1,13 @@
 """Analysis operations for finite automata."""
 
 from collections import deque
-from typing import Any, AbstractSet, Hashable, Iterable, TypeVar
+from collections.abc import Hashable, Iterable
+from collections.abc import Set as AbstractSet
+from typing import Any, TypeVar
+
+from typing_extensions import Self
 
 from automata.fa.fa import FA
-from typing_extensions import Self
 
 StateT = TypeVar("StateT", bound=Hashable)
 
@@ -588,7 +591,7 @@ class AnalyseMixin:
 
         Parameters
         ----------
-        states : AbstractSet[Hashable]
+        states : Set of Hashable
             States to retain. The initial state is required; a GNFA also
             requires its final state.
 

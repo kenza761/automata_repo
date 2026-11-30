@@ -1,13 +1,19 @@
 """Extended nondeterministic finite automata."""
 
-from typing import AbstractSet, Hashable
+from collections.abc import Hashable
+from collections.abc import Set as AbstractSet
+from typing import TYPE_CHECKING
 
-from automata.fa.nfa import NFA
-from automata.fa.fa import FA
 from typing_extensions import Self
+
+from automata.fa.fa import FA
+from automata.fa.nfa import NFA
 
 from .base import ExtendedFA
 from .mixins.conversions import _as_nfa, _require_same_alphabet
+
+if TYPE_CHECKING:
+    from .dfa import ExtendedDFA
 
 
 def _example_nfa() -> "ExtendedNFA":
@@ -41,7 +47,7 @@ class ExtendedNFA(NFA, ExtendedFA):
         ----------
         regex : str
             Regular expression in automata-lib syntax.
-        input_symbols : AbstractSet of str, optional
+        input_symbols : Set of str, optional
             Alphabet for the expression. If omitted, symbols are inferred.
 
         Returns
@@ -420,7 +426,7 @@ class ExtendedNFA(NFA, ExtendedFA):
             self_final_states,
         ) = self._eliminate_lambda()
         (
-            other_states,
+            _other_states,
             other_transitions,
             other_final_states,
         ) = other_nfa._eliminate_lambda()

@@ -5,4 +5,4 @@ from .dfa import ExtendedDFA
 from .gnfa import ExtendedGNFA
 from .nfa import ExtendedNFA
 
-__all__ = ["ExtendedFA", "ExtendedDFA", "ExtendedNFA", "ExtendedGNFA"]
+__all__ = ["ExtendedDFA", "ExtendedFA", "ExtendedGNFA", "ExtendedNFA"]

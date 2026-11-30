@@ -1,14 +1,15 @@
 """Tests for language conversions and comparisons."""
 
 import random
+from collections.abc import Callable
 from itertools import product
-from typing import Any, Callable
+from typing import Any
 
 import networkx as nx
 import pytest
+
 from automata.fa.dfa import DFA
 from automata.fa.nfa import NFA
-
 from automata_extensions import ExtendedDFA, ExtendedGNFA, ExtendedNFA
 from automata_extensions.fa.mixins.conversions import _labelled_graph
 
