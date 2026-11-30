@@ -65,19 +65,39 @@
 | 3.13 | `left_quotient` | OK | 5 | Définition du quotient vérifiée par force brute |
 | 3.14 | `right_quotient` | OK | 5 | Définition et oracle `NFA.right_quotient` |
 | 3.15 | `union` (wrapper réutilisé) | OK | 10 + 200 cas | Force brute jusqu’à longueur 6; DFA aléatoires |
-| 4.1 | `regex_to_nfa`, `ExtendedNFA.from_regex` (Thompson) | OK | 10 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
+| 4.1 | `regex_to_nfa`, `ExtendedNFA.from_regex` (`from_regex`, Thompson) | OK | 10 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
 | 4.2 | `nfa_to_dfa` | OK | 10 | Force brute jusqu’à longueur 6; NFA source |
 | 4.3 | `dfa_to_regex_by_state_elimination`, `ExtendedDFA.to_regex` | OK | 7 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
 | 4.4 | `dfa_to_regex_by_arden`, `ExtendedDFA.to_regex_arden` | OK | 7 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
 | 4.5 | `regex_to_dfa_by_derivatives` | OK | 10 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
 | 5.1 | `to_regular_grammar` (DFA/NFA → grammaire) | OK | 6 | Force brute jusqu’à longueur 6; automate source |
-| 5.2 | `ExtendedNFA.from_regular_grammar` | OK | 8 | Force brute jusqu’à longueur 6; arbres de dérivation indépendants |
-| 5.3 | `RegularGrammar.derivation_trees` | OK | 8 | Comptage de dérivations connu; vérification productions et mots générés |
+| 5.2 | `ExtendedNFA.from_regular_grammar` (`from_regular_grammar`) | OK | 8 | Force brute jusqu’à longueur 6; arbres de dérivation indépendants |
+| 5.3 | `RegularGrammar.derivation_trees` (`derivation_trees`) | OK | 8 | Comptage de dérivations connu; vérification productions et mots générés |
 | 5.4 | `residual_automaton` | OK | 6 | Force brute jusqu’à longueur 6; minimalité et accessibilité |
 | 5.5 | Système d’équations d’un DFA par Arden (réutilisé LOT 4) | OK | 7 | Force brute jusqu’à longueur 6; oracle regex |
 | 5.6 | Solveur générique de systèmes rationnels | Non implémenté | 0 | API non exposée; au-delà des systèmes issus d’un DFA |
 | 5.7 | Morphismes d’automates | Non implémenté | 0 | API non exposée; définition et préservation non validées |
 | 5.8 | Monoïde syntaxique | Non implémenté | 0 | API non exposée; quotient syntaxique non validé |
+
+## LOT 6 — visualisation et application locale
+
+| N° du sujet | Méthode / service | Statut | Nb de tests | Oracle utilisé |
+|---|---|---:|---:|---|
+| 6.1 | `graph()` | OK | 6 | DOT Graphviz : états initial/final, transitions, surlignage et entrée invalide |
+| 6.2 | `dot()` | OK | 6 | Source DOT inspectée sur DFA, NFA et GNFA |
+| 6.3 | `svg()` | OK | 5 | Rendu réel par Graphviz; document SVG vérifié |
+| 6.4 | `png()` | OK | 5 | Rendu réel par Graphviz; signature PNG vérifiée |
+| 6.5 | `pdf()` | OK | 5 | Rendu réel par Graphviz; signature PDF vérifiée |
+| 6.6 | `tikz()` | OK | 6 | Source TikZ vérifiée : flèche initiale, état final, arêtes et surlignage |
+| 6.7 | `load_automaton_json()` | OK | 8 | DFA/NFA/GNFA rechargés; erreurs de schéma/JSON contrôlées |
+| 6.8 | `serialize_automaton()` | OK | 3 | Aller-retour DFA/NFA/GNFA; langages équivalents |
+| 6.9 | `parse_regular_grammar_json()` | OK | 2 | Aller-retour de grammaire et schéma invalide |
+| 6.10 | `serialize_regular_grammar()` | OK | 1 | Aller-retour de grammaire régulière |
+| 6.11 | `execute_operation()` | OK | 65 | 61 opérations du catalogue sur chaque type compatible; tests d'erreurs |
+| 6.12 | `simulate_word()` | OK | 2 | Traces DFA/NFA et résultat comparés aux méthodes publiques |
+| 6.13 | `compare_automata()` | OK | 1 | Témoin vérifié par acceptation des deux automates |
+| 6.14 | `render_svg()` | OK | 1 | Rendu Graphviz réel, état surligné vérifié |
+| 6.15 | Application Streamlit | OK | 2 | AppTest : chargement, exemples DFA/NFA/GNFA et validation lisible |
 
 Validation LOT 2 : `python -m pytest` (240 réussis) et
 `python -m pytest --doctest-modules` (282 réussis).
@@ -87,3 +107,5 @@ Validation LOT 4 : `python -m pytest` (361 réussis) et
 `python -m pytest --doctest-modules` (425 réussis).
 Validation LOT 5 : `python -m pytest` (391 réussis) et
 `python -m pytest --doctest-modules` (460 réussis).
+Validation LOT 6 : Ruff réussi, `python -m pytest` (504 réussis) et
+`python -m pytest --doctest-modules` (579 réussis).

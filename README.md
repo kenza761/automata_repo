@@ -61,3 +61,25 @@ and productions of the forms `A -> aB`, `A -> a`, and `A -> epsilon`.
 `RegularGrammar.derivation_trees(word)` returns every derivation tree for the
 word. `residual_automaton()` returns a complete minimal DFA equivalent to a
 DFA, NFA, or GNFA.
+
+## Visualisation et application locale
+
+Les automates étendus exposent `graph()` (Graphviz), `dot()`, `svg()`, `png()`,
+`pdf()` et `tikz()`. Les exports SVG, PNG et PDF nécessitent l'exécutable
+Graphviz (`dot`) installé sur la machine, en plus du paquet Python `graphviz`.
+
+L'interface Streamlit permet de charger les exemples ou un automate JSON,
+d'exécuter les algorithmes validés, de comparer deux automates et de simuler
+un mot pas à pas. Depuis la racine du projet :
+
+```shell
+python -m pip install -e .
+streamlit run app/main.py
+```
+
+Le format JSON utilise `type` (`DFA`, `NFA` ou `GNFA`), `states`,
+`input_symbols`, `initial_state`, `transitions`, puis `final_states` (DFA/NFA)
+ou `final_state` (GNFA). Pour un NFA, chaque destination est une liste et la
+chaîne vide `""` représente une transition epsilon. Les grammaires régulières
+de l'onglet correspondant sont importées/exportées en JSON; un non-terminal
+dans une production est encodé sous la forme `{"nonterminal": "A"}`.

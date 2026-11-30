@@ -12,8 +12,10 @@ license = "MIT"
 dependencies = [
     "cached_method>=0.1.0",
     "frozendict>=2.3.4",
+    "graphviz>=0.20.3",
     "networkx>=2.6.2",
     "pytest>=8.0",
+    "streamlit>=1.38.0",
     "typing-extensions>=4.5.0",
 ]
 

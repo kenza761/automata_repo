@@ -1,5 +1,7 @@
 """Extensions to automata-lib."""
 
+from automata.base.exceptions import AutomatonException, RegexException
+
 from .fa import (
     DerivationTree,
     ExtendedDFA,
@@ -18,12 +20,14 @@ from .regex import (
 )
 
 __all__ = [
+    "AutomatonException",
     "DerivationTree",
     "ExtendedDFA",
     "ExtendedFA",
     "ExtendedGNFA",
     "ExtendedNFA",
     "Nonterminal",
+    "RegexException",
     "RegularGrammar",
     "dfa_to_regex_by_arden",
     "dfa_to_regex_by_state_elimination",
