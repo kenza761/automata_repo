@@ -39,6 +39,23 @@
 | 2.14 | `is_prefix_closed` | OK | 5 + 200 cas | Préfixes comparés par force brute |
 | 2.15 | `largest_prefix_closed_sublanguage` | OK | 5 | Force brute jusqu’à longueur 6 |
 | 2.16 | `counterexample` | OK | 5 + 200 paires | Plus court témoin vérifié par force brute; DFA aléatoires |
+| 3.1 | `distinguishable_pairs` | OK | 5 | Langages d’état comparés par force brute jusqu’à longueur 6 |
+| 3.2 | `are_states_distinguishable` | OK | 6 | Force brute; états inconnus vérifiés |
+| 3.3 | `myhill_nerode_classes` | OK | 5 | Classes déduites des langages résiduels jusqu’à longueur 6 |
+| 3.4 | `is_minimal` | OK | 5 + 200 DFA aléatoires | Oracle `DFA.minify`; accessibilité |
+| 3.5 | `minimize` | OK | 5 + 200 DFA aléatoires | Oracle `DFA.minify`; langage comparé jusqu’à longueur 6 |
+| 3.6 | `epsilon_closure` | OK | 5 | Oracle NetworkX, graphe des transitions ε |
+| 3.7 | `eliminate_lambda` | OK | 5 | Force brute jusqu’à longueur 6; oracle NFA |
+| 3.8 | `determinize` | OK | 5 + 200 NFA aléatoires | `DFA.from_nfa`; force brute jusqu’à longueur 6 |
+| 3.9 | `to_regex` / élimination d’états | OK | 5 | Langage de l’expression comparé à l’ε-NFA jusqu’à longueur 6 |
+| 3.10 | `brzozowski_minimize` | OK | 5 | Minimalité et force brute jusqu’à longueur 6 |
+| 3.11 | `concatenate` | OK | 5 | Oracle de toutes les coupures de mots jusqu’à longueur 6 |
+| 3.12 | `kleene_star` | OK | 5 | Oracle par décomposition en facteurs jusqu’à longueur 6 |
+| 3.13 | `left_quotient` | OK | 5 | Définition du quotient vérifiée par force brute |
+| 3.14 | `right_quotient` | OK | 5 | Définition et oracle `NFA.right_quotient` |
+| 3.15 | `union` (wrapper réutilisé) | OK | 10 + 200 cas | Force brute jusqu’à longueur 6; DFA aléatoires |
 
 Validation LOT 2 : `python -m pytest` (240 réussis) et
 `python -m pytest --doctest-modules` (282 réussis).
+Validation LOT 3 : `python -m pytest` (315 réussis) et
+`python -m pytest --doctest-modules` (371 réussis).

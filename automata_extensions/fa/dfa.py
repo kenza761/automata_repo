@@ -1,5 +1,8 @@
 """Extended deterministic finite automata."""
 
+from itertools import combinations
+from typing import Hashable
+
 from automata.fa.dfa import DFA
 from automata.fa.fa import FA
 
@@ -236,3 +239,230 @@ class ExtendedDFA(DFA, ExtendedFA):
         _require_same_alphabet(self, other)
         right = _as_complete_dfa(other)
         return DFA.issubset(self, right)
+
+    def minimize(self, retain_names: bool = False) -> "ExtendedDFA":
+        """Return a new minimal DFA with the same language.
+
+        This method delegates to automata-lib's Hopcroft minimization.
+
+        Parameters
+        ----------
+        retain_names : bool, default: False
+            Whether merged states retain names from the original DFA.
+
+        Returns
+        -------
+        ExtendedDFA
+            A state-minimal DFA accepting the same language.
+
+        Complexity
+        ----------
+        O(V * |Sigma| * log(V)) time for Hopcroft minimization.
+
+        References
+        ----------
+        Hopcroft, An n log n algorithm for minimizing states in a finite
+        automaton, 1971.
+
+        Examples
+        --------
+        >>> _example_partial_dfa().minimize().is_minimal()
+        True
+        """
+        return DFA.minify(self, retain_names=retain_names)
+
+    def distinguishable_pairs(self) -> frozenset[frozenset[Hashable]]:
+        """Return pairs of states with different right languages.
+
+        Missing transitions in a partial DFA are treated as transitions to an
+        implicit, nonfinal sink state. The sink is used during analysis but is
+        not included in the returned pairs.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        frozenset of frozenset
+            Unordered two-state sets whose states are distinguishable.
+
+        Complexity
+        ----------
+        O(V**2 * |Sigma| * V**2) time and O(V**2) space.
+
+        References
+        ----------
+        Hopcroft, Motwani, and Ullman, Introduction to Automata Theory,
+        Languages, and Computation, section 4.4.
+
+        Examples
+        --------
+        >>> pairs = _example_partial_dfa().distinguishable_pairs()
+        >>> frozenset({"start", "final"}) in pairs
+        True
+        """
+        implicit_sink = object()
+        states: tuple[Hashable, ...] = tuple(self.states)
+        if self.allow_partial:
+            states += (implicit_sink,)
+
+        def is_final(state: Hashable) -> bool:
+            return state is not implicit_sink and state in self.final_states
+
+        def destination(state: Hashable, symbol: str) -> Hashable:
+            if state is implicit_sink:
+                return implicit_sink
+            return self.transitions[state].get(symbol, implicit_sink)
+
+        marked = {
+            frozenset((first, second))
+            for first, second in combinations(states, 2)
+            if is_final(first) != is_final(second)
+        }
+
+        changed = True
+        while changed:
+            changed = False
+            for first, second in combinations(states, 2):
+                pair = frozenset((first, second))
+                if pair in marked:
+                    continue
+                if any(
+                    frozenset(
+                        (
+                            destination(first, symbol),
+                            destination(second, symbol),
+                        )
+                    )
+                    in marked
+                    for symbol in self.input_symbols
+                ):
+                    marked.add(pair)
+                    changed = True
+
+        return frozenset(pair for pair in marked if pair <= self.states)
+
+    def are_states_distinguishable(
+        self, first: Hashable, second: Hashable
+    ) -> bool:
+        """Return whether two states have different right languages.
+
+        Parameters
+        ----------
+        first : Hashable
+            First state to compare.
+        second : Hashable
+            Second state to compare.
+
+        Returns
+        -------
+        bool
+            True when some suffix is accepted from exactly one state.
+
+        Raises
+        ------
+        ValueError
+            If either state is not in this DFA.
+
+        Complexity
+        ----------
+        O(V**2 * |Sigma| * V**2) time and O(V**2) space.
+
+        References
+        ----------
+        Hopcroft, Motwani, and Ullman, Introduction to Automata Theory,
+        Languages, and Computation, section 4.4.
+
+        Examples
+        --------
+        >>> _example_partial_dfa().are_states_distinguishable("start", "final")
+        True
+        """
+        if first not in self.states or second not in self.states:
+            raise ValueError("both states must belong to this DFA")
+        if first == second:
+            return False
+        return frozenset((first, second)) in self.distinguishable_pairs()
+
+    def myhill_nerode_classes(self) -> tuple[frozenset[Hashable], ...]:
+        """Return equivalence classes of states by their accepted suffixes.
+
+        All declared states are included, including inaccessible states.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        tuple of frozenset
+            A partition of states; states in one class accept the same
+            continuations.
+
+        Complexity
+        ----------
+        O(V**2 * |Sigma| * V**2) time and O(V**2) space.
+
+        References
+        ----------
+        Myhill, Finite automata and the representation of events, 1957;
+        Nerode, Linear automaton transformations, 1958.
+
+        Examples
+        --------
+        >>> len(_example_partial_dfa().myhill_nerode_classes())
+        2
+        """
+        distinguishable = self.distinguishable_pairs()
+        unclassified = set(self.states)
+        classes: list[frozenset[Hashable]] = []
+
+        while unclassified:
+            representative = min(unclassified, key=repr)
+            equivalent = {
+                state
+                for state in unclassified
+                if state == representative
+                or frozenset((state, representative)) not in distinguishable
+            }
+            unclassified.difference_update(equivalent)
+            classes.append(frozenset(equivalent))
+
+        return tuple(
+            sorted(
+                classes,
+                key=lambda group: tuple(sorted(map(repr, group))),
+            )
+        )
+
+    def is_minimal(self) -> bool:
+        """Return whether this DFA is accessible and has no removable states.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        bool
+            True when no equivalent DFA with fewer states exists.
+
+        Complexity
+        ----------
+        O(V * |Sigma| * log(V)) time for minimization.
+
+        References
+        ----------
+        Myhill, Finite automata and the representation of events, 1957;
+        Nerode, Linear automaton transformations, 1958.
+
+        Examples
+        --------
+        >>> _example_partial_dfa().is_minimal()
+        True
+        """
+        return (
+            self.accessible_states() == self.states
+            and len(self.minimize().states) == len(self.states)
+        )

@@ -713,6 +713,41 @@ class ConversionMixin:
         )
         return extended_nfa.reverse()
 
+    def brzozowski_minimize(self) -> ExtendedDFA:
+        """Minimize the language using reverse-determinize twice.
+
+        Each reverse is represented as an NFA; subset construction after each
+        reversal produces the next DFA.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        ExtendedDFA
+            A minimal DFA accepting the same language.
+
+        Complexity
+        ----------
+        Exponential in the worst case due to subset construction.
+
+        References
+        ----------
+        Brzozowski, Canonical regular expressions and minimal state graphs
+        for definite events, 1962.
+
+        Examples
+        --------
+        >>> _example_partial_dfa().brzozowski_minimize().is_minimal()
+        True
+        """
+        from automata_extensions.fa.dfa import ExtendedDFA
+
+        first_determinization = ExtendedDFA.from_nfa(self.reverse())
+        second_reversal = first_determinization.reverse()
+        return ExtendedDFA.from_nfa(second_reversal)
+
     def is_prefix_closed(self) -> bool:
         """Return whether every prefix of every accepted word is accepted.
 
