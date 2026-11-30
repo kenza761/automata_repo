@@ -1,85 +1,159 @@
-# automata-extensions
+# Automata Extensions
 
-Extensions for the locally vendored [automata-lib 9.2.0](https://github.com/caleb531/automata).
-The original library is kept unchanged in `automata/`; project code belongs in
-`automata_extensions/`.
+Projet pédagogique de L2 : extensions validées pour **automata-lib 9.2.0**.
+Le paquet amont est conservé sans modification dans `automata/`; tout le code
+ajouté se trouve dans `automata_extensions/`.
+
+Le projet privilégie la correction aux fonctionnalités spéculatives. Les
+méthodes exposées comme validées sont inventoriées dans [STATUS.md](./STATUS.md).
+Les morphismes d'automates, le solveur générique de systèmes rationnels et le
+monoïde syntaxique ne sont pas implémentés.
 
 ## Installation
+
+Python 3.10 ou plus récent est requis.
 
 ```shell
 python -m pip install -e .
 python -m pytest
+python -m pytest --doctest-modules
+python -m ruff check automata_extensions tests app
 ```
 
-The package exposes `ExtendedFA`, `ExtendedDFA`, `ExtendedNFA`, and
-`ExtendedGNFA`. Their existing automata-lib behavior is inherited; additional
-algorithms will be added only with focused tests and oracle validation.
+Le test d'import confirme que `import automata` charge la copie locale,
+plutôt qu'un paquet installé différent.
 
-The analysis mixin provides iterative and recursive DFS, BFS, accessible and
-coaccessible/useful-state queries, trimming, induced subautomata, Tarjan
-components, cycle detection, emptiness/finiteness checks, acceptance, and
-execution traces. Graph analysis includes GNFAs; input acceptance and traces
-apply to DFAs and NFAs only. `predecessor_states(state)` reports immediate
-incoming states; the existing `DFA.predecessors(word)` remains unchanged and
-continues to enumerate lexicographically preceding words.
+## Lancer l'application
 
-Python cannot linearize `ExtendedDFA(ExtendedFA, DFA)` because both branches
-place their shared `FA` base in conflicting orders. The extended concrete
-classes therefore put the corresponding automata-lib class first
-(`ExtendedDFA(DFA, ExtendedFA)`, likewise for NFA and GNFA); this preserves
-both inheritance branches and gives a valid method resolution order.
-
-## Regular-expression conversions
-
-`regex_to_nfa` (also available as `ExtendedNFA.from_regex`) constructs a
-Thompson NFA using automata-lib's regex parser. `nfa_to_dfa` performs
-epsilon-aware subset construction. For a DFA, `to_regex()` uses GNFA state
-elimination and `to_regex_arden()` solves the state equations with Arden's
-lemma; both return `None` for the empty language.
-
-`regex_to_dfa_by_derivatives` constructs a complete DFA using Brzozowski
-derivatives. It supports literals, escapes, character classes, wildcards,
-union, intersection, shuffle, concatenation, grouping, and the `*`, `+`, and
-`?` operators. Bounded repetition is not supported by this conversion.
-LOT 4 conversion tests compare languages by enumerating every word through
-length six.
-
-## LOT 5: grammar and algebraic constructions
-
-The work is ordered by implementation difficulty: (1) DFA/NFA and regular
-grammar conversions, (2) regular-grammar derivation trees, (3) residual
-automata, (4) general rational-equation systems and automata morphisms, and
-(5) syntactic monoids. The first three are exposed and tested. DFA state
-equations solved by Arden's lemma were already implemented in LOT 4; no
-generic equation-system solver is exposed. Morphisms and syntactic monoids
-remain unimplemented rather than exposing unvalidated APIs.
-
-Regular grammars use `Nonterminal` objects, single-character terminal strings,
-and productions of the forms `A -> aB`, `A -> a`, and `A -> epsilon`.
-`ExtendedDFA` and `ExtendedNFA` provide `to_regular_grammar()`, while
-`ExtendedNFA.from_regular_grammar(grammar)` converts in the other direction.
-`RegularGrammar.derivation_trees(word)` returns every derivation tree for the
-word. `residual_automaton()` returns a complete minimal DFA equivalent to a
-DFA, NFA, or GNFA.
-
-## Visualisation et application locale
-
-Les automates étendus exposent `graph()` (Graphviz), `dot()`, `svg()`, `png()`,
-`pdf()` et `tikz()`. Les exports SVG, PNG et PDF nécessitent l'exécutable
-Graphviz (`dot`) installé sur la machine, en plus du paquet Python `graphviz`.
-
-L'interface Streamlit permet de charger les exemples ou un automate JSON,
-d'exécuter les algorithmes validés, de comparer deux automates et de simuler
-un mot pas à pas. Depuis la racine du projet :
+Graphviz doit être installé avec l'exécutable `dot` accessible dans le `PATH`.
+Depuis la racine du dépôt :
 
 ```shell
 python -m pip install -e .
 streamlit run app/main.py
 ```
 
-Le format JSON utilise `type` (`DFA`, `NFA` ou `GNFA`), `states`,
-`input_symbols`, `initial_state`, `transitions`, puis `final_states` (DFA/NFA)
-ou `final_state` (GNFA). Pour un NFA, chaque destination est une liste et la
-chaîne vide `""` représente une transition epsilon. Les grammaires régulières
-de l'onglet correspondant sont importées/exportées en JSON; un non-terminal
-dans une production est encodé sous la forme `{"nonterminal": "A"}`.
+La barre latérale accepte les automates DFA, NFA et GNFA via JSON, des exemples
+prédéfinis, un formulaire de validation et l'import/export de fichiers. Les
+huit onglets regroupent l'analyse, la structure, les relations, la
+minimisation, les conversions, les regex, les grammaires et la simulation.
+Les opérations du catalogue sont limitées aux entrées validées de
+`STATUS.md`. La simulation présente une trace et met en évidence les états;
+la comparaison produit un contre-exemple lorsqu'il existe. Les résultats
+textuels et diagrammes SVG sont affichés dans l'interface.
+
+## Exemples et diagrammes
+
+La démonstration complète est exécutable avec :
+
+```shell
+python demo.py
+```
+
+Elle construit des exemples DFA et NFA, exécute les familles d'algorithmes,
+vérifie des conversions et des échanges JSON, et génère les illustrations
+ci-dessous via les méthodes publiques `svg()` et `png()`.
+
+Un DFA complet reconnaissant les mots comportant un nombre pair de `a` :
+
+![DFA : nombre pair de a](docs/img/dfa_even_a.png)
+
+Le SVG correspondant : [dfa_even_a.svg](docs/img/dfa_even_a.svg).
+
+Un NFA epsilon reconnaissant `a*b` :
+
+![NFA : a étoile suivi de b](docs/img/nfa_a_star_b.png)
+
+Le SVG correspondant : [nfa_a_star_b.svg](docs/img/nfa_a_star_b.svg).
+
+Les images raster et vectorielles sont enregistrées dans `docs/img/`. Pour les
+régénérer :
+
+```shell
+python demo.py
+```
+
+## API et algorithmes
+
+Les algorithmes qui s'appliquent aux graphes fonctionnent sur DFA, NFA et GNFA
+lorsque le sens de la méthode est pertinent. L'acceptation et les traces de
+mots concernent les DFA et NFA. La complétude d'un GNFA n'a pas de sens et
+produit une erreur explicite. Les produits et comparaisons exigent des
+alphabets identiques.
+
+Dans le tableau, `V` est le nombre d'états, `E` le nombre de transitions,
+`|Σ|` la taille de l'alphabet, `n` la longueur du mot, et `R` le nombre de
+paires d'états effectivement atteintes lors d'une exploration produit.
+Les bornes indiquent l'ordre de grandeur algorithmique; elles excluent le
+coût d'impression des structures de sortie.
+
+| Famille | Algorithmes publics | Complexité typique |
+|---|---|---|
+| Parcours et structure | DFS itératif/récursif, BFS, états accessibles/coaccessibles/utiles, prédécesseurs, sous-automate induit | `O(V + E)` |
+| Graphe | Composantes fortement connexes (Tarjan), cycles globaux ou depuis un état | `O(V + E)` |
+| Langage et élagage | `accepts`, `trace`, `is_empty`, `is_finite`, `trim`, `is_trim` | Parcours `O(V + E)`; simulation DFA `O(n)`, NFA au plus `O(n(V + E))` |
+| Complétude | `is_complete`, `complete` | `O(V|Σ| + E)` |
+| Opérations | Produit cartésien, union, intersection, différence, complément, renversement | Produit DFA `O(R|Σ|)`; conversion NFA-DFA au pire exponentielle |
+| Relations | Inclusion, équivalence, isomorphisme, universalité, contre-exemple | Recherche produit `O(R|Σ|)`; isomorphisme peut être exponentiel |
+| Préfixes | Préfixe-clos, plus grand sous-langage préfixe-clos | `O(V|Σ|)` pour un DFA totalisé; conversion d'un NFA au pire exponentielle |
+| Minimisation | Paires distinguables, classes de Myhill-Nerode, minimalité, minimisation | Partition DFA `O(V|Σ| log V)`; table de distinguabilité `O(V²|Σ|)` |
+| NFA | Fermeture epsilon, élimination epsilon, déterminisation | Fermeture `O(V + Eε)`; déterminisation au pire `O(2^V|Σ|)` |
+| Regex | Thompson, dérivées, DFA/NFA vers regex par élimination ou Arden | Automates dérivés jusqu'à exponentiel; élimination d'états au pire exponentielle en taille d'expression |
+| Grammaire | DFA/NFA ↔ grammaire régulière, arbres de dérivation | Conversion `O(V + E)`; énumération proportionnelle aux règles et arbres retournés |
+| Automate résiduel | Construction du DFA minimal complet | Dominée par déterminisation/minimisation; exponentielle au pire pour un NFA |
+| Visualisation | Graphviz, DOT, SVG, PNG, PDF, TikZ | Préparation `O(V log V + E log E)`; le rendu dépend de Graphviz |
+
+### Architecture
+
+`ExtendedFA` combine les mixins d'analyse, de conversion, de grammaire et de
+visualisation avec la classe `FA` d'automata-lib. `ExtendedDFA`,
+`ExtendedNFA` et `ExtendedGNFA` ajoutent les types spécialisés de la
+bibliothèque originale. Les mixins n'ajoutent pas d'état mutable. Les
+transformations retournent un nouvel automate et peuvent être composées.
+
+L'ordre concret des bases est ajusté aux contraintes de résolution de méthodes
+de Python : les classes automata-lib spécialisées précèdent `ExtendedFA`
+(`ExtendedDFA(DFA, ExtendedFA)`, et de même pour NFA/GNFA). Cela conserve les
+deux branches d'héritage tout en permettant un MRO valide.
+
+### Types et conversions
+
+- `ExtendedDFA`, `ExtendedNFA` et `ExtendedGNFA` prolongent les automates
+  déterministes, non déterministes et généralisés.
+- `regex_to_nfa()` et `ExtendedNFA.from_regex()` construisent un NFA par
+  Thompson; `nfa_to_dfa()` applique la construction par sous-ensembles.
+- `ExtendedDFA.to_regex()` utilise l'élimination d'états et
+  `ExtendedDFA.to_regex_arden()` résout les équations d'états avec le lemme
+  d'Arden. Les deux renvoient `None` pour le langage vide.
+- `regex_to_dfa_by_derivatives()` construit un DFA depuis les dérivées de
+  Brzozowski. Les répétitions bornées ne sont pas prises en charge.
+- `RegularGrammar`, `Nonterminal` et `DerivationTree` représentent des
+  grammaires régulières à productions `A -> aB`, `A -> a` et `A -> epsilon`.
+
+## Tests et validation
+
+`STATUS.md` contient le statut, le nombre de tests et l'oracle des méthodes.
+Les transformations sont vérifiées par tests d'immuabilité et par comparaison
+à automata-lib, aux langages exhaustifs jusqu'à la longueur six ou à des
+automates générés aléatoirement (200 cas pour les algorithmes indiqués).
+L'audit documente aussi séparément la validation des services Streamlit et
+Graphviz, qui ne sont pas des algorithmes de reconnaissance de langage.
+
+Pour rejouer la démonstration des sorties réellement obtenues et générer les
+diagrammes :
+
+```shell
+python demo.py
+```
+
+La documentation détaillée prête pour Pandoc est dans
+[docs/documentation.md](./docs/documentation.md). La génération PDF suppose
+Pandoc ainsi qu'un moteur PDF tel que XeLaTeX; la présence de ces outils dépend
+de la machine.
+
+## Licence et attribution
+
+Le code d'extension est distribué sous licence MIT; voir [LICENSE](./LICENSE).
+La bibliothèque originale est distribuée sous sa licence amont et reste
+inchangée dans `automata/`. Les auteurs, le dépôt et l'attribution sont
+référencés dans [NOTICE](./NOTICE).
