@@ -46,11 +46,51 @@ def _as_nfa(automaton: FA) -> NFA:
     if isinstance(automaton, DFA):
         return NFA.from_dfa(automaton)
     if isinstance(automaton, GNFA):
-        expression = automaton.to_regex()
-        if expression is None:
-            return NFA.from_dfa(DFA.empty_language(automaton.input_symbols))
-        return NFA.from_regex(
-            expression, input_symbols=automaton.input_symbols
+        marker = object()
+        states: set[Hashable] = set(automaton.states)
+        transitions: dict[Hashable, dict[str, set[Hashable]]] = {
+            state: {} for state in automaton.states
+        }
+
+        def add_transition(
+            source: Hashable, symbol: str, destination: Hashable
+        ) -> None:
+            transitions.setdefault(source, {}).setdefault(symbol, set()).add(
+                destination
+            )
+
+        for source, paths in automaton.transitions.items():
+            for destination, expression in paths.items():
+                if expression is None:
+                    continue
+                fragment = NFA.from_regex(
+                    expression, input_symbols=automaton.input_symbols
+                )
+                renamed = {
+                    state: (marker, source, destination, index, state)
+                    for index, state in enumerate(fragment.states)
+                }
+                states.update(renamed.values())
+                for fragment_source, fragment_paths in fragment.transitions.items():
+                    for symbol, fragment_destinations in fragment_paths.items():
+                        for fragment_destination in fragment_destinations:
+                            add_transition(
+                                renamed[fragment_source],
+                                symbol,
+                                renamed[fragment_destination],
+                            )
+                add_transition(
+                    source, "", renamed[fragment.initial_state]
+                )
+                for final_state in fragment.final_states:
+                    add_transition(renamed[final_state], "", destination)
+
+        return NFA(
+            states=states,
+            input_symbols=automaton.input_symbols,
+            transitions=transitions,
+            initial_state=automaton.initial_state,
+            final_states={automaton.final_state},
         )
     raise TypeError("expected a DFA, NFA, or GNFA")
 
@@ -210,8 +250,8 @@ class ConversionMixin:
     def residual_automaton(self) -> ExtendedDFA:
         """Return the complete minimal DFA of the automaton's residuals.
 
-        The input is converted to a complete DFA and minimized, so each
-        reachable output state represents one distinct left quotient.
+        The input is converted to a complete DFA and minimized. The minimized
+        result is completed again because DFA minimization may omit its sink.
 
         Parameters
         ----------
@@ -243,7 +283,7 @@ class ConversionMixin:
         >>> residuals.is_complete() and residuals.is_minimal()
         True
         """
-        return _as_complete_dfa(self).minimize()
+        return _as_complete_dfa(self).minimize().complete()
 
     def complete(self, trap_state: Hashable | None = None) -> Self:
         """Return a new automaton with all input transitions defined.

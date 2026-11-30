@@ -8,6 +8,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 from automata.fa.dfa import DFA
+from automata.fa.gnfa import GNFA
 from automata.fa.nfa import NFA
 from automata.regex.parser import (
     DIGIT_CHARS,
@@ -532,7 +533,7 @@ def dfa_to_regex_by_state_elimination(automaton: DFA) -> str | None:
         final_states=automaton.final_states,
         allow_partial=automaton.allow_partial,
     )
-    expression = ExtendedGNFA.from_dfa(encoded_dfa).to_regex()
+    expression = GNFA.to_regex(ExtendedGNFA.from_dfa(encoded_dfa))
     if expression is None:
         return None
     for original, safe in encoded_symbols.items():

@@ -350,8 +350,8 @@ class ExtendedNFA(NFA, ExtendedFA):
     def to_regex(self) -> str | None:
         """Convert this epsilon-NFA to a regular expression by state elimination.
 
-        The NFA is normalized to a GNFA with a single initial and final state;
-        automata-lib then eliminates intermediate states.
+        The NFA is determinized first, then the shared DFA state-elimination
+        converter produces syntax accepted by automata-lib's regex parser.
 
         Parameters
         ----------
@@ -364,7 +364,8 @@ class ExtendedNFA(NFA, ExtendedFA):
 
         Complexity
         ----------
-        O(V**3) state-elimination updates; regex size may grow exponentially.
+        Exponential subset construction followed by O(V**3) state-elimination
+        updates; regex size may grow exponentially.
 
         References
         ----------
@@ -377,9 +378,7 @@ class ExtendedNFA(NFA, ExtendedFA):
         >>> expression is not None
         True
         """
-        from automata_extensions.fa.gnfa import ExtendedGNFA
-
-        return ExtendedGNFA.from_nfa(self).to_regex()
+        return self.determinize().to_regex()
 
     def concatenate(self, other: FA) -> "ExtendedNFA":
         """Return an NFA accepting concatenated words from both languages.

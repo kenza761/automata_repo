@@ -676,6 +676,7 @@ def test_all_conversion_operations_against_200_random_dfa_pairs() -> None:
     generator = random.Random(9202)
     symbols = frozenset({"a", "b"})
     sample_words = _all_words(symbols)
+    sink = object()
 
     def random_dfa() -> ExtendedDFA:
         state_names = tuple(
@@ -700,6 +701,68 @@ def test_all_conversion_operations_against_200_random_dfa_pairs() -> None:
             allow_partial=True,
         )
 
+    def is_subset_oracle(left: ExtendedDFA, right: ExtendedDFA) -> bool:
+        initial = (left.initial_state, right.initial_state)
+        reached = {initial}
+        pending = [initial]
+        while pending:
+            left_state, right_state = pending.pop()
+            if (
+                left_state in left.final_states
+                and right_state not in right.final_states
+            ):
+                return False
+            for symbol in symbols:
+                next_pair = (
+                    left.transitions.get(left_state, {}).get(symbol, sink),
+                    right.transitions.get(right_state, {}).get(symbol, sink),
+                )
+                if next_pair not in reached:
+                    reached.add(next_pair)
+                    pending.append(next_pair)
+        return True
+
+    def is_universal_oracle(machine: ExtendedDFA) -> bool:
+        reached = {machine.initial_state}
+        pending = [machine.initial_state]
+        while pending:
+            state = pending.pop()
+            if state not in machine.final_states:
+                return False
+            for symbol in symbols:
+                destination = machine.transitions.get(state, {}).get(symbol, sink)
+                if destination not in reached:
+                    reached.add(destination)
+                    pending.append(destination)
+        return True
+
+    def isomorphic_oracle(left: ExtendedDFA, right: ExtendedDFA) -> bool:
+        def labelled_graph(machine: ExtendedDFA) -> nx.MultiDiGraph:
+            graph = nx.MultiDiGraph()
+            for state in machine.states:
+                graph.add_node(
+                    state,
+                    initial=state == machine.initial_state,
+                    final=state in machine.final_states,
+                )
+            for source, paths in machine.transitions.items():
+                for symbol, destination in paths.items():
+                    graph.add_edge(source, destination, symbol=symbol)
+            return graph
+
+        node_match = nx.algorithms.isomorphism.categorical_node_match(
+            ("initial", "final"), (False, False)
+        )
+        edge_match = nx.algorithms.isomorphism.categorical_multiedge_match(
+            "symbol", None
+        )
+        return nx.is_isomorphic(
+            labelled_graph(left),
+            labelled_graph(right),
+            node_match=node_match,
+            edge_match=edge_match,
+        )
+
     for case_number in range(200):
         left = random_dfa()
         right = random_dfa()
@@ -720,6 +783,15 @@ def test_all_conversion_operations_against_200_random_dfa_pairs() -> None:
             symbol in left.transitions[state]
             for state in left.states
             for symbol in left.input_symbols
+        )
+        assert left.is_subset(right) is is_subset_oracle(left, right), case_number
+        assert left.issubset(right) is is_subset_oracle(left, right), case_number
+        assert left.is_equivalent(right) is (
+            is_subset_oracle(left, right) and is_subset_oracle(right, left)
+        ), case_number
+        assert left.is_universal() is is_universal_oracle(left), case_number
+        assert left.is_isomorphic(right) is isomorphic_oracle(left, right), (
+            case_number,
         )
         assert completed.is_complete()
         assert left.is_subset(left)

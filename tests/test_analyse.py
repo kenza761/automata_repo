@@ -454,8 +454,22 @@ def test_all_analysis_methods_against_200_random_dfas() -> None:
         )
         induced = machine.induced_subautomaton(frozenset(retained))
         assert induced.states == frozenset(retained)
+        assert induced.transitions == {
+            state: {
+                symbol: target
+                for symbol, target in machine.transitions[state].items()
+                if target in retained
+            }
+            for state in retained
+        }
         trimmed = machine.trim()
         assert trimmed.is_trim()
+        expected_trim = (
+            machine.states == useful
+            if useful
+            else machine.states == frozenset({initial})
+        )
+        assert machine.is_trim() is expected_trim, case_number
 
         for word in sample_words:
             assert machine.accepts(word) is machine.accepts_input(word)

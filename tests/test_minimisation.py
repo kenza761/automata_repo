@@ -225,14 +225,39 @@ def test_minimization_matches_oracle_for_200_random_dfas() -> None:
         before = _snapshot(machine)
         minimized = machine.minimize()
         oracle = DFA.minify(machine)
+        distinguishable = _reference_distinguishable_pairs(machine)
 
         assert len(minimized.states) == len(oracle.states), case_number
         assert minimized.is_minimal(), case_number
         assert machine.is_minimal() is (
             len(machine.states) == len(oracle.states)
         ), case_number
+        assert machine.distinguishable_pairs() == distinguishable, case_number
+        assert set(machine.myhill_nerode_classes()) == set(
+            _reference_classes(machine)
+        ), case_number
+        for first, second in combinations(machine.states, 2):
+            expected = frozenset((first, second)) in distinguishable
+            assert machine.are_states_distinguishable(first, second) is expected, (
+                case_number,
+                first,
+                second,
+            )
+
+        brzozowski = machine.brzozowski_minimize()
+        residual = machine.residual_automaton()
+        assert brzozowski.is_minimal(), case_number
+        assert residual.is_minimal() and residual.is_complete(), case_number
         for word in _words():
             assert minimized.accepts(word) is machine.accepts(word), (
+                case_number,
+                word,
+            )
+            assert brzozowski.accepts(word) is machine.accepts(word), (
+                case_number,
+                word,
+            )
+            assert residual.accepts(word) is machine.accepts(word), (
                 case_number,
                 word,
             )
