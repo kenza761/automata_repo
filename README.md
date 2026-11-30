@@ -43,3 +43,21 @@ union, intersection, shuffle, concatenation, grouping, and the `*`, `+`, and
 `?` operators. Bounded repetition is not supported by this conversion.
 LOT 4 conversion tests compare languages by enumerating every word through
 length six.
+
+## LOT 5: grammar and algebraic constructions
+
+The work is ordered by implementation difficulty: (1) DFA/NFA and regular
+grammar conversions, (2) regular-grammar derivation trees, (3) residual
+automata, (4) general rational-equation systems and automata morphisms, and
+(5) syntactic monoids. The first three are exposed and tested. DFA state
+equations solved by Arden's lemma were already implemented in LOT 4; no
+generic equation-system solver is exposed. Morphisms and syntactic monoids
+remain unimplemented rather than exposing unvalidated APIs.
+
+Regular grammars use `Nonterminal` objects, single-character terminal strings,
+and productions of the forms `A -> aB`, `A -> a`, and `A -> epsilon`.
+`ExtendedDFA` and `ExtendedNFA` provide `to_regular_grammar()`, while
+`ExtendedNFA.from_regular_grammar(grammar)` converts in the other direction.
+`RegularGrammar.derivation_trees(word)` returns every derivation tree for the
+word. `residual_automaton()` returns a complete minimal DFA equivalent to a
+DFA, NFA, or GNFA.

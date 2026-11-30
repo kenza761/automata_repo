@@ -1,5 +1,16 @@
 # État du projet
 
+## LOT 5 — classement par difficulté
+
+| Rang | Difficulté | Sujet | Décision |
+|---:|---|---|---|
+| 1 | Facile | Automate DFA/NFA ↔ grammaire régulière | Implémenté |
+| 2 | Moyenne | Arbres de dérivation d’une grammaire régulière | Implémenté |
+| 3 | Moyenne | Automate résiduel | Implémenté |
+| 4 | Difficile | Systèmes généraux d’équations rationnelles | Non implémenté; les équations d’états DFA sont déjà traitées par Arden (LOT 4) |
+| 5 | Difficile | Morphismes d’automates | Non implémenté |
+| 6 | Très difficile | Monoïde syntaxique | Non implémenté |
+
 | N° du sujet | Méthode | Statut | Nb de tests | Oracle utilisé |
 |---|---|---:|---:|---|
 | 1 (structure) | Construction et comportement hérité d’`ExtendedDFA` | OK | 1 | Automata-lib 9.2.0, classe `DFA` |
@@ -59,6 +70,14 @@
 | 4.3 | `dfa_to_regex_by_state_elimination`, `ExtendedDFA.to_regex` | OK | 7 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
 | 4.4 | `dfa_to_regex_by_arden`, `ExtendedDFA.to_regex_arden` | OK | 7 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
 | 4.5 | `regex_to_dfa_by_derivatives` | OK | 10 | Force brute jusqu’à longueur 6; oracle `NFA.from_regex` |
+| 5.1 | `to_regular_grammar` (DFA/NFA → grammaire) | OK | 6 | Force brute jusqu’à longueur 6; automate source |
+| 5.2 | `ExtendedNFA.from_regular_grammar` | OK | 8 | Force brute jusqu’à longueur 6; arbres de dérivation indépendants |
+| 5.3 | `RegularGrammar.derivation_trees` | OK | 8 | Comptage de dérivations connu; vérification productions et mots générés |
+| 5.4 | `residual_automaton` | OK | 6 | Force brute jusqu’à longueur 6; minimalité et accessibilité |
+| 5.5 | Système d’équations d’un DFA par Arden (réutilisé LOT 4) | OK | 7 | Force brute jusqu’à longueur 6; oracle regex |
+| 5.6 | Solveur générique de systèmes rationnels | Non implémenté | 0 | API non exposée; au-delà des systèmes issus d’un DFA |
+| 5.7 | Morphismes d’automates | Non implémenté | 0 | API non exposée; définition et préservation non validées |
+| 5.8 | Monoïde syntaxique | Non implémenté | 0 | API non exposée; quotient syntaxique non validé |
 
 Validation LOT 2 : `python -m pytest` (240 réussis) et
 `python -m pytest --doctest-modules` (282 réussis).
@@ -66,3 +85,5 @@ Validation LOT 3 : `python -m pytest` (315 réussis) et
 `python -m pytest --doctest-modules` (371 réussis).
 Validation LOT 4 : `python -m pytest` (361 réussis) et
 `python -m pytest --doctest-modules` (425 réussis).
+Validation LOT 5 : `python -m pytest` (391 réussis) et
+`python -m pytest --doctest-modules` (460 réussis).

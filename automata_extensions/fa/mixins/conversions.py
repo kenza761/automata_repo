@@ -207,6 +207,44 @@ class ConversionMixin:
                     return False
         return True
 
+    def residual_automaton(self) -> ExtendedDFA:
+        """Return the complete minimal DFA of the automaton's residuals.
+
+        The input is converted to a complete DFA and minimized, so each
+        reachable output state represents one distinct left quotient.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        ExtendedDFA
+            A complete minimal DFA equivalent to this automaton.
+
+        Raises
+        ------
+        TypeError
+            If the automaton type cannot be converted to a DFA.
+
+        Complexity
+        ----------
+        Exponential in the NFA state count for subset construction, followed
+        by DFA minimization.
+
+        References
+        ----------
+        Myhill, Finite automata and the representation of events, 1957;
+        Nerode, Linear automaton transformations, 1958.
+
+        Examples
+        --------
+        >>> residuals = _example_partial_dfa().residual_automaton()
+        >>> residuals.is_complete() and residuals.is_minimal()
+        True
+        """
+        return _as_complete_dfa(self).minimize()
+
     def complete(self, trap_state: Hashable | None = None) -> Self:
         """Return a new automaton with all input transitions defined.
 
