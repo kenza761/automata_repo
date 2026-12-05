@@ -97,7 +97,6 @@
 | 6.12 | `simulate_word()` | OK | 2 | Traces DFA/NFA et résultat comparés aux méthodes publiques |
 | 6.13 | `compare_automata()` | OK | 1 | Témoin vérifié par acceptation des deux automates |
 | 6.14 | `render_svg()` | OK | 1 | Rendu Graphviz réel, état surligné vérifié |
-| 6.15 | Application Streamlit | OK | 2 | AppTest : chargement, exemples DFA/NFA/GNFA et validation lisible |
 
 ## LOT 7 — backend FastAPI de l'éditeur visuel
 
@@ -152,10 +151,10 @@ Les familles d’algorithmes DFA/NFA/GNFA, grammaires et conversions regex ont
 été complétées par des cas différentiels déterministes sur 200 entrées ou
 paires aléatoires; les sources et oracles sont dans `test_analyse`,
 `test_conversions`, `test_minimisation`, `test_nfa_algorithms` et
-`test_regex_conversions`. Les méthodes Graphviz et les services/UI n’ont pas
-d’oracle de langage aléatoire : ils restent vérifiés par rendu réel, tests de
-schéma/aller-retour et AppTest; ils ne sont pas présentés comme ayant 200 cas
-différentiels aléatoires.
+`test_regex_conversions`. Les méthodes Graphviz, les services API et l’éditeur
+web n’ont pas d’oracle de langage aléatoire : ils restent vérifiés par rendu
+réel, tests de schéma/aller-retour, TestClient et Playwright; ils ne sont pas
+présentés comme ayant 200 cas différentiels aléatoires.
 
 Le catalogue des services contient 61 opérations;
 `test_every_catalogued_operation_is_runnable` et le test API les exécutent sur
@@ -188,10 +187,15 @@ modules de palette et d'arbres de dérivation.
 | Dessin Playwright | 3 états, boucle, flèches opposées, final, suppression avec historique, DFA → NFA → GNFA avec erreur visible, export/import JSON identique |
 | Cas limites API | Mot de 1 000 symboles, noms Unicode/quotes/chiffres, symbole multi-caractère rejeté lisiblement, JSON corrompu, alphabets distincts, 30 états sous 3 s |
 | Tests de mutation | 5 mutations détectées par les tests ciblés; fichiers sources restaurés octet pour octet après chaque mutation |
-| Suite avec couverture | 639 réussis; couverture Python globale 89 % |
+| Suite avec couverture | 639 réussis; couverture Python globale 93 % |
 | Doctests | 715 réussis |
 | Ruff | Réussi |
+| Avertissements | 2 non bloquants : dépréciation `audioop` de `pydub` et fixture `base_url` de `pytest-playwright` |
 | `automata/` | Aucun diff depuis le commit de vendor `e895b42` |
+| Audit UX | Parcours Playwright : dessiner un DFA, accepter `a`, minimiser de 3 à 2 états et ouvrir le résultat |
+| Démarrage vierge | Canvas vide présenté comme « À construire » avec indication d'ajouter un état; pas d'erreur de validation trompeuse |
+| Dépendance historique | `app/main.py` et Streamlit supprimés après couverture catalogue par l'éditeur et les tests Playwright |
+| Captures | `docs/img/editor_canvas.png` et `docs/img/editor_minimisation.png`, générées via Playwright |
 
 ### Couverture Python
 
@@ -202,8 +206,8 @@ Les motifs d'exclusion dans `pyproject.toml` écartent explicitement
 | Périmètre | Instructions | Non couvertes | Couverture |
 |---|---:|---:|---:|
 | `automata_extensions` | 1 234 | 53 | 96 % |
-| `app` | 854 | 173 | 80 % |
-| Total | 2 088 | 226 | 89 % |
+| `app` | 641 | 83 | 87 % |
+| Total | 1 875 | 136 | 93 % |
 
 Lignes manquantes et justification :
 
@@ -216,9 +220,19 @@ Lignes manquantes et justification :
 | `automata_extensions/fa/nfa.py` | 25 | Branche de validation exceptionnelle du constructeur de conversion; les conversions NFA valides sont contrôlées par langage. |
 | `automata_extensions/regex/conversions.py` | 76, 81, 94, 98, 146, 192, 208, 235, 240, 258, 277, 324, 335, 339, 350, 369, 372, 376, 388-389, 394, 505, 519, 643 | Syntaxes invalides et combinaisons regex rares; 200 regex valides sont comparées à automata-lib et les erreurs API usuelles sont testées. |
 | `app/editor_format.py` | 31, 33, 42, 50, 54, 56, 65, 67, 72, 75, 79, 92, 95, 98, 102, 104, 112-118, 122, 133, 141, 158, 255 | Gardes de schéma/coordonnées, identifiants dupliqués, regex GNFA invalide et normalisation d'états non textuels; les erreurs représentatives et les aller-retours DFA/NFA/GNFA sont testés. |
-| `app/main.py` | 124-126, 147-148, 156-159, 173, 181-183, 194-201, 224, 228-231, 235, 240, 244, 268, 296-297, 307-309, 313-342, 349-353, 357-383, 422-428, 448-474 | Interface Streamlit historique, conservée pour compatibilité pendant la transition; la nouvelle interface web est la cible fonctionnelle. Les parcours principaux Streamlit ont deux tests AppTest. |
 | `app/server.py` | 52, 72, 88, 93, 127, 138, 147, 152, 155, 159, 171, 185, 207-208, 219, 270, 360, 375, 404 | Handler générique 500 et variantes rares de validation/dispatch; les routes nominales et erreurs lisibles de chaque endpoint sont couvertes. |
 | `app/services.py` | 174, 176, 209, 222, 228, 244, 247, 252, 261, 277-278, 337, 345-346, 350, 355, 358, 361, 384, 400, 434, 442, 458, 503, 523, 527, 531, 535-536, 544, 568-569, 585-586, 601-617, 625, 629 | Branches de paramètres absents, incompatibilités et erreurs Graphviz; les 61 opérations autorisées sont exécutées avec comparaison directe sur chaque type compatible. |
+
+### Étape D — finitions et audit UX
+
+| Vérification | Résultat |
+|---|---|
+| Prise en main sans automate | État neutre « À construire » et conseil d'ajouter le premier état; l'erreur serveur brute n'est plus affichée pour un brouillon vide |
+| Parcours DFA débutant | Playwright dessine 3 états, marque un état final, accepte `a`, minimise à 2 états et ouvre le résultat dans un onglet |
+| Latence des résultats sans automate transformé | Le SVG « Résultat » réutilise le SVG « Avant » quand aucun surlignage n'est demandé, évitant un rendu Graphviz en double |
+| Streamlit | Interface supprimée; l'éditeur et le catalogue sont couverts par tests HTTP et Playwright |
+| Captures d'écran | Deux vues de l'éditeur générées par Chromium/Playwright et référencées dans le README |
+| Validation après changements | `python -m pytest --cov=automata_extensions --cov=app --cov-report=term-missing` (639 réussis); `python -m pytest --doctest-modules` (715 réussis); Ruff réussi |
 
 ### Résultats des mutations temporaires
 

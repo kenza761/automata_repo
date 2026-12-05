@@ -257,6 +257,13 @@ export class EditorUI {
     if (!document) return;
     window.clearTimeout(this.validationTimer);
     const requestId = ++this.validationRequest;
+    if (document.states.length === 0) {
+      this.renderValidation({
+        status: "draft",
+        message: "Ajoutez un état pour commencer.",
+      });
+      return;
+    }
     this.validationTimer = window.setTimeout(async () => {
       try {
         const result = await validateAutomaton(document);
@@ -276,7 +283,10 @@ export class EditorUI {
     pill.classList.remove("valid", "warning", "invalid");
     const errors = result.errors || [];
     const warnings = result.warnings || [];
-    if (result.status !== "ok") {
+    if (result.status === "draft") {
+      pill.classList.add("warning");
+      text.textContent = "À construire";
+    } else if (result.status !== "ok") {
       pill.classList.add("invalid");
       text.textContent = errors.length ? `${errors.length} erreur${errors.length > 1 ? "s" : ""}` : "À corriger";
     } else if (warnings.length) {
@@ -287,12 +297,15 @@ export class EditorUI {
       text.textContent = "Valide";
     }
     details.replaceChildren();
-    for (const message of [...errors, ...warnings]) {
+    const messages = result.status === "draft"
+      ? [result.message]
+      : [...errors, ...warnings];
+    for (const message of messages) {
       const item = document.createElement("div");
       item.textContent = message;
       details.append(item);
     }
-    details.hidden = errors.length + warnings.length === 0;
+    details.hidden = messages.length === 0;
   }
 
   populateExamples() {

@@ -83,7 +83,7 @@ export class AutomatonEditor {
           style: { "border-color": "#687bed", "border-width": 4 },
         },
         {
-          selector: "edge",
+          selector: "edge[label]",
           style: {
             label: "data(label)",
             width: 2,

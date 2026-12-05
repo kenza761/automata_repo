@@ -265,7 +265,7 @@ def main() -> None:
     _show("compare_automata.equivalent", comparison.equivalent)
     _show("compare_automata.counterexample", comparison.counterexample)
     _show("app operation families", 8)
-    _show("run the local site", "streamlit run app/main.py")
+    _show("run the local site", "python -m uvicorn app.server:app --reload")
 
     image_paths = generate_diagrams()
     project_root = Path(__file__).parent

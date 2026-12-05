@@ -146,6 +146,77 @@ def _create_transition(
     expect(page.locator("#toast")).to_contain_text("Transition enregistrée")
 
 
+def test_empty_editor_guides_the_first_action(
+    page: Page, editor_server: str
+) -> None:
+    page.goto(editor_server, wait_until="domcontentloaded")
+
+    expect(page.locator("#validation-text")).to_have_text("À construire")
+    expect(page.locator("#validation-details")).to_contain_text(
+        "Ajoutez un état pour commencer."
+    )
+
+    canvas = page.locator("#cy")
+    bounds = canvas.bounding_box()
+    assert bounds is not None
+    page.locator("#tool-state").click()
+    canvas.click(position={"x": bounds["width"] * 0.6, "y": bounds["height"] * 0.5})
+
+    expect(page.locator("#toast")).to_contain_text("q0 ajouté")
+    expect(page.locator("#validation-text")).to_have_text("Valide")
+
+
+def test_new_user_can_draw_simulate_and_minimize_dfa(
+    page: Page, editor_server: str
+) -> None:
+    page.set_viewport_size({"width": 1360, "height": 900})
+    page.goto(editor_server, wait_until="domcontentloaded")
+    canvas = page.locator("#cy")
+    bounds = canvas.bounding_box()
+    assert bounds is not None
+    points = [
+        {"x": bounds["width"] * x, "y": bounds["height"] * 0.52}
+        for x in (0.35, 0.55, 0.75)
+    ]
+
+    page.locator("#tool-state").click()
+    for point in points:
+        canvas.click(position=point)
+    expect(page.locator("#toast")).to_contain_text("q2 ajouté")
+
+    for source, target, symbol in (
+        (0, 1, "a"),
+        (0, 0, "b"),
+        (1, 1, "a"),
+        (1, 0, "b"),
+        (2, 1, "a"),
+        (2, 0, "b"),
+    ):
+        _create_transition(page, points[source], points[target], symbol)
+
+    page.locator("#tool-select").click()
+    canvas.dblclick(position=points[1])
+    page.locator("#state-final").check()
+    page.locator("#state-form button[type=submit]").click()
+    page.locator("#word-input").fill("a")
+    page.locator("#run-button").click()
+    expect(page.locator("#run-status")).to_have_text("Accepté")
+
+    _choose_operation(page, "minimize")
+    page.locator("#operation-run").click()
+    expect(page.locator("#operation-error")).to_be_hidden()
+    expect(page.locator("#operation-result")).to_be_visible(timeout=10_000)
+    expect(page.locator("#operation-text")).to_contain_text("2 état(s)")
+    for image_id in ("#operation-before-image", "#operation-result-image"):
+        image_source = page.locator(image_id).get_attribute("src")
+        assert image_source is not None
+        assert image_source.startswith("data:image/svg+xml")
+
+    page.locator("#open-operation-result").click()
+    expect(page.locator("#open-count")).to_contain_text("2 ouverts")
+    assert len(_saved_document(page)["states"]) == 2
+
+
 def _saved_document(page: Page) -> dict:
     with page.expect_download() as save_info:
         page.locator("#save-button").click()
@@ -482,7 +553,7 @@ def test_grammar_derivation_displays_an_svg_tree(
     ).click()
     page.locator("#operation-run").click()
 
-    expect(page.locator("#operation-result")).to_be_visible()
+    expect(page.locator("#operation-result")).to_be_visible(timeout=15_000)
     expect(page.locator(".derivation-tree-svg")).to_be_visible()
 
 

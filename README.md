@@ -52,8 +52,15 @@ en SVG et permet d'ouvrir les automates produits dans un nouvel onglet.
 Les opérations binaires et la comparaison étendent les deux alphabets à leur
 union; un symbole sans transition reste rejeté par l'automate correspondant.
 
-L'ancienne interface Streamlit reste lançable pendant la transition avec
-`streamlit run app/main.py`.
+Pour créer et tester un automate, choisir **État** puis cliquer sur le canevas,
+ajouter des **Transitions**, puis double-cliquer sur un état pour le rendre
+final. Saisir un mot dans la barre supérieure et cliquer **Exécuter**. Pour
+minimiser le DFA, ouvrir **Tout le reste** ou appuyer sur `Ctrl+K`, chercher
+**Minimiser**, puis ouvrir le résultat dans un nouvel onglet.
+
+![Éditeur visuel avec un DFA dessiné et testé](docs/img/editor_canvas.png)
+
+![Résultat de minimisation du DFA dans l'éditeur](docs/img/editor_minimisation.png)
 
 Les tests navigateur sont inclus dans `python -m pytest`. Pour ne rejouer que
 ceux-ci pendant le développement :
@@ -98,8 +105,9 @@ python demo.py
 Les algorithmes qui s'appliquent aux graphes fonctionnent sur DFA, NFA et GNFA
 lorsque le sens de la méthode est pertinent. L'acceptation et les traces de
 mots concernent les DFA et NFA. La complétude d'un GNFA n'a pas de sens et
-produit une erreur explicite. Les produits et comparaisons exigent des
-alphabets identiques.
+produit une erreur explicite. Les méthodes de produit de la bibliothèque
+exigent des alphabets identiques; les services de l'éditeur normalisent les
+deux entrées vers leur union.
 
 Dans le tableau, `V` est le nombre d'états, `E` le nombre de transitions,
 `|Σ|` la taille de l'alphabet, `n` la longueur du mot, et `R` le nombre de
@@ -156,12 +164,13 @@ deux branches d'héritage tout en permettant un MRO valide.
 Les transformations sont vérifiées par tests d'immuabilité et par comparaison
 à automata-lib, aux langages exhaustifs jusqu'à la longueur six ou à des
 automates générés aléatoirement (200 cas pour les algorithmes indiqués).
-L'audit documente aussi séparément la validation des services Streamlit,
-FastAPI et Graphviz, qui ne sont pas des algorithmes de reconnaissance de
-langage.
+L'audit documente aussi séparément la validation des services FastAPI,
+Graphviz et des parcours Playwright, qui ne sont pas des algorithmes de
+reconnaissance de langage.
 
-Validation finale : 639 tests réussis sous couverture; `automata_extensions`
-est couvert à 96 % (1 234 instructions) et `app` à 80 % (854 instructions).
+Validation finale : 639 tests réussis sous couverture, 715 doctests réussis et
+Ruff réussi. `automata_extensions` est couvert à 96 % (1 234 instructions) et
+`app` à 87 % (641 instructions), soit 93 % de couverture Python globale.
 Les lignes manquantes et leur justification sont consignées dans `STATUS.md`.
 
 ### Limites
@@ -178,6 +187,9 @@ Les lignes manquantes et leur justification sont consignées dans `STATUS.md`.
   régulières; le GNFA n'est pas directement simulable comme un DFA/NFA.
 - Le rendu SVG/PNG/TikZ requiert Graphviz installé sur la machine. Le serveur
   et l'éditeur n'utilisent aucun CDN, mais Graphviz reste un prérequis système.
+- La suite validée passe avec deux avertissements non bloquants : dépréciation
+  `audioop` importée par `pydub` et dépréciation de fixture signalée par
+  `pytest-playwright`.
 
 Pour rejouer la démonstration des sorties réellement obtenues et générer les
 diagrammes :

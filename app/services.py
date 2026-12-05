@@ -32,7 +32,7 @@ _DFA_NFA = (ExtendedDFA, ExtendedNFA)
 
 @dataclass(frozen=True)
 class OperationSpec:
-    """Public operation metadata used by the Streamlit interface."""
+    """Public operation metadata used by the FastAPI editor."""
 
     family: str
     key: str

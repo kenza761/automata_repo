@@ -553,7 +553,10 @@ export class CommandPanel {
       const highlights = result.highlighted_states || [];
       const beforeSvg = await renderAutomaton(document);
       const resultSvg =
-        result.svg || (await renderAutomaton(document, highlights));
+        result.svg ||
+        (highlights.length
+          ? await renderAutomaton(document, highlights)
+          : beforeSvg);
 
       setImage(element("operation-before-image"), beforeSvg);
       setImage(element("operation-result-image"), resultSvg);
