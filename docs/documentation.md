@@ -733,14 +733,14 @@ contre-exemple `''`.
 **Exemple exécuté.** SVG de l'automate de démonstration → `3478` caractères.
 **Limite.** Dépend de Graphviz installé localement.
 
-### 6.15 Application Streamlit
+### 6.15 Éditeur visuel FastAPI
 
-**Principe.** Interface locale pour importer, valider, visualiser, comparer,
-simuler et exécuter les algorithmes validés.
-**Complexité.** Celle du service appelé; l'interface ne lance que l'opération
-choisie par l'utilisateur.
-**Exemple exécuté.** Le catalogue expose `8` familles; commande de lancement :
-`streamlit run app/main.py`.
+**Principe.** Application web locale pour dessiner, valider, simuler, comparer
+et transformer les automates, avec une palette filtrée sur le catalogue validé.
+**Complexité.** Celle du service appelé; le navigateur sert uniquement les
+fichiers statiques et appelle l'API FastAPI.
+**Exemple exécuté.** Le catalogue expose `8` familles et `61` opérations;
+commande de lancement : `python -m uvicorn app.server:app --reload`.
 **Limite.** Une installation locale de Graphviz est nécessaire pour les
 images. Les erreurs de saisie sont présentées dans l'interface sans traceback.
 
@@ -748,15 +748,18 @@ images. Les erreurs de saisie sont présentées dans l'interface sans traceback.
 
 Les nombres ci-dessous sont ceux consignés dans `STATUS.md` après l'audit :
 
-- `python -m pytest` : 508 tests réussis.
-- `python -m pytest --doctest-modules` : 584 tests réussis.
+- `python -m pytest` : 639 tests réussis, avec les parcours Playwright.
+- `python -m pytest --doctest-modules` : 715 tests réussis.
 - `python -m ruff check automata_extensions tests app` : réussi.
+- Couverture Python : 96 % pour `automata_extensions`, 87 % pour `app` et
+  93 % au total.
+- La suite émet deux avertissements non bloquants, détaillés dans `README.md`.
 - Les conversions regex et automates sont vérifiées par force brute jusqu'à
   longueur six; les algorithmes indiqués dans `STATUS.md` ont aussi des
   comparaisons différentielles sur 200 entrées aléatoires.
-- Le rendu Graphviz, les services JSON et l'interface Streamlit disposent de
-  tests dédiés. Ils ne sont pas présentés comme des algorithmes de langage
-  testés par oracle aléatoire.
+- Le rendu Graphviz, les services JSON et les parcours Playwright de l'éditeur
+  disposent de tests dédiés. Ils ne sont pas présentés comme des algorithmes de
+  langage testés par oracle aléatoire.
 
 La génération PDF n'a pas été vérifiée dans l'environnement de rédaction :
 Pandoc et XeLaTeX n'y sont pas installés. Pour compiler après installation de

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111522">
+    <title>Atelier — Automates finis</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Atelier, accueil">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span><strong>Atelier</strong><small>automates finis</small></span>
+        </a>
+        <div class="run-controls" role="group" aria-label="Simulation du mot">
+          <label class="word-entry">
+            <span class="sr-only">Mot à simuler</span>
+            <span class="input-prefix" aria-hidden="true">w =</span>
+            <input id="word-input" type="text" autocomplete="off" spellcheck="false"
+              placeholder="saisir un mot" aria-label="Mot à simuler">
+          </label>
+          <button id="run-button" class="button button-primary" type="button">Exécuter</button>
+          <button id="step-button" class="button button-quiet" type="button">Pas à pas</button>
+          <button id="next-step-button" class="button button-icon" type="button"
+            aria-label="Étape suivante" title="Étape suivante" disabled>→</button>
+          <button id="reset-button" class="button button-quiet" type="button">Réinitialiser</button>
+        </div>
+        <div class="run-summary">
+          <span id="run-status" class="run-status" aria-live="polite">Prêt</span>
+          <span id="step-count" class="step-count">0/0</span>
+        </div>
+      </header>
+
+      <nav class="tabbar" aria-label="Automates ouverts">
+        <div id="tabs" class="tabs"></div>
+        <span id="open-count" class="open-count">DFA 1 — 1 ouvert</span>
+        <button id="new-tab-button" class="button button-icon add-tab"
+          type="button" aria-label="Nouvel automate" title="Nouvel automate">+</button>
+      </nav>
+
+      <section class="contextbar" aria-label="Propriétés de l'automate">
+        <label class="select-field">
+          <span>Type</span>
+          <select id="type-select" aria-label="Type d'automate">
+            <option value="DFA">DFA</option>
+            <option value="NFA">NFA</option>
+            <option value="GNFA">GNFA</option>
+          </select>
+        </label>
+        <label class="select-field second-select">
+          <span>Second automate</span>
+          <select id="second-automaton" aria-label="Second automate">
+            <option value="">Aucun</option>
+          </select>
+        </label>
+        <div id="validation" class="validation-pill" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="validation-text">Vérification…</span>
+        </div>
+        <div id="validation-details" class="validation-details" hidden></div>
+      </section>
+
+      <main class="workspace">
+        <div id="cy" class="canvas" role="application"
+          aria-label="Canvas de l'automate. Choisir État ou Transition dans le dock pour dessiner."></div>
+        <section id="help-card" class="help-card" aria-labelledby="help-title">
+          <button id="help-close" class="help-close" type="button"
+            aria-label="Fermer l'aide" title="Ne plus afficher">×</button>
+          <span class="help-eyebrow">POUR COMMENCER</span>
+          <h1 id="help-title">Votre premier automate en trois gestes</h1>
+          <ol>
+            <li><span>1</span>Choisissez <strong>État</strong>, puis cliquez sur le canevas.</li>
+            <li><span>2</span>Choisissez <strong>Transition</strong>, cliquez deux états et saisissez <code>a</code>.</li>
+            <li><span>3</span>Revenez en <strong>Sélection</strong>, double-cliquez un état pour le rendre final, puis testez un mot.</li>
+          </ol>
+          <p>Astuce : <kbd>Suppr</kbd> efface, <kbd>Ctrl Z</kbd> annule.</p>
+        </section>
+        <div id="canvas-hint" class="canvas-hint" aria-live="polite"></div>
+      </main>
+
+      <footer class="dock" aria-label="Outils de l'éditeur">
+        <div class="dock-tools">
+          <button id="tool-select" class="dock-button" type="button" aria-pressed="true">
+            <span class="tool-glyph" aria-hidden="true">↖</span>
+            <span>Sélection</span><kbd>V</kbd>
+          </button>
+          <button id="tool-state" class="dock-button" type="button" aria-pressed="false">
+            <span class="tool-glyph state-glyph" aria-hidden="true">○</span>
+            <span>État</span><kbd>S</kbd>
+          </button>
+          <button id="tool-transition" class="dock-button" type="button" aria-pressed="false">
+            <span class="tool-glyph transition-glyph" aria-hidden="true">↗</span>
+            <span>Transition</span><kbd>T</kbd>
+          </button>
+          <span class="dock-divider" aria-hidden="true"></span>
+          <button id="examples-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">✦</span><span>Exemples</span>
+          </button>
+          <button id="open-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">↥</span><span>Ouvrir</span>
+          </button>
+          <input id="open-file" class="sr-only" type="file" accept=".json,application/json"
+            aria-label="Ouvrir un fichier JSON">
+          <button id="save-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">↧</span><span>Enregistrer</span>
+          </button>
+          <label class="export-select">
+            <span class="sr-only">Format d'export</span>
+            <select id="export-format" aria-label="Format d'export">
+              <option value="svg">SVG</option>
+              <option value="png">PNG</option>
+              <option value="tikz">TikZ</option>
+              <option value="json">JSON</option>
+            </select>
+          </label>
+          <button id="export-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">⇧</span><span>Exporter</span>
+          </button>
+          <span class="dock-divider" aria-hidden="true"></span>
+          <button id="all-operations-button" class="dock-button dock-more" type="button">
+            <span>Tout le reste</span><kbd>Ctrl K</kbd>
+          </button>
+        </div>
+        <span class="dock-caption">Atelier d'automates</span>
+      </footer>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <dialog id="command-dialog" class="command-dialog" aria-labelledby="command-title">
+      <div class="command-heading">
+        <div>
+          <span class="help-eyebrow">COMMANDES</span>
+          <h2 id="command-title">Que voulez-vous faire ?</h2>
+        </div>
+        <button id="command-close" class="dialog-close" type="button" aria-label="Fermer">×</button>
+      </div>
+      <label class="command-search">
+        <span class="sr-only">Rechercher une opération</span>
+        <input id="command-search" type="search" autocomplete="off"
+          placeholder="Rechercher une opération…">
+        <kbd>↑ ↓</kbd><kbd>Entrée</kbd>
+      </label>
+      <div id="command-results" class="command-results" role="listbox"
+        aria-label="Opérations compatibles"></div>
+      <p id="command-empty" class="empty-result" hidden>Aucune opération ne correspond.</p>
+    </dialog>
+
+    <aside id="workbench-panel" class="workbench-panel" aria-label="Outils avancés" hidden>
+      <div class="workbench-heading">
+        <div>
+          <span class="help-eyebrow">ATELIER</span>
+          <h2>Opérations</h2>
+          <p id="workbench-context" class="workbench-context"></p>
+        </div>
+        <button id="workbench-close" class="dialog-close" type="button"
+          aria-label="Fermer le panneau">×</button>
+      </div>
+      <nav class="workbench-tabs" role="tablist" aria-label="Outils avancés">
+        <button class="workbench-tab active" type="button" role="tab"
+          aria-selected="true" data-workbench-tab="operation">Opération</button>
+        <button class="workbench-tab" type="button" role="tab"
+          aria-selected="false" data-workbench-tab="compare">Comparer</button>
+        <button class="workbench-tab" type="button" role="tab"
+          aria-selected="false" data-workbench-tab="regex">Regex</button>
+        <button class="workbench-tab" type="button" role="tab"
+          aria-selected="false" data-workbench-tab="grammar">Grammaires</button>
+      </nav>
+
+      <section id="workbench-operation" class="workbench-content" role="tabpanel">
+        <div id="operation-placeholder" class="empty-result">
+          Ouvrez la palette avec <kbd>Ctrl K</kbd> et choisissez une opération.
+        </div>
+        <div id="operation-details" hidden>
+          <span id="operation-family" class="help-eyebrow"></span>
+          <h3 id="operation-title"></h3>
+          <p id="operation-explanation" class="operation-explanation"></p>
+          <form id="operation-form">
+            <div id="operation-parameters" class="operation-parameters"></div>
+            <div id="operation-error" class="panel-error" role="alert" hidden></div>
+            <button id="operation-run" class="button button-primary panel-run"
+              type="submit">Exécuter</button>
+          </form>
+          <div id="operation-result" class="operation-result" hidden>
+            <h3>Résultat</h3>
+            <pre id="operation-text" class="result-text"></pre>
+            <div id="tree-result" class="tree-result" hidden></div>
+            <div class="result-images">
+              <figure>
+                <figcaption>Avant</figcaption>
+                <img id="operation-before-image" alt="Automate avant l'opération">
+              </figure>
+              <figure>
+                <figcaption>Résultat</figcaption>
+                <img id="operation-result-image" alt="Automate après l'opération">
+              </figure>
+            </div>
+            <button id="open-operation-result" class="button button-quiet open-result"
+              type="button" hidden>Ouvrir le résultat dans un nouvel onglet</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="workbench-compare" class="workbench-content" role="tabpanel" hidden>
+        <p class="operation-explanation">Compare les langages et les graphes de deux onglets.</p>
+        <label class="panel-field">Premier automate
+          <select id="compare-first"></select>
+        </label>
+        <label class="panel-field">Second automate
+          <select id="compare-second"></select>
+        </label>
+        <div id="compare-error" class="panel-error" role="alert" hidden></div>
+        <button id="compare-run" class="button button-primary panel-run"
+          type="button">Comparer</button>
+        <div id="compare-result" class="operation-result" hidden>
+          <pre id="compare-text" class="result-text"></pre>
+          <div class="result-images">
+            <figure>
+              <figcaption id="compare-first-caption">Premier automate</figcaption>
+              <img id="compare-first-image" alt="Premier automate à comparer">
+            </figure>
+            <figure>
+              <figcaption id="compare-second-caption">Second automate</figcaption>
+              <img id="compare-second-image" alt="Second automate à comparer">
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="workbench-regex" class="workbench-content" role="tabpanel" hidden>
+        <p class="operation-explanation">Conversions entre regex et automates, via Thompson ou les dérivées.</p>
+        <div class="quick-operations">
+          <button type="button" data-operation-key="regex_to_nfa">Regex → NFA (Thompson)</button>
+          <button type="button" data-operation-key="regex_to_dfa_by_derivatives">Regex → DFA (dérivées)</button>
+          <button type="button" data-operation-key="dfa_to_regex_by_state_elimination">DFA → regex (élimination)</button>
+          <button type="button" data-operation-key="dfa_to_regex_by_arden">DFA → regex (Arden)</button>
+        </div>
+        <p class="field-note">Les résultats apparaissent dans l'onglet Opération.</p>
+      </section>
+
+      <section id="workbench-grammar" class="workbench-content" role="tabpanel" hidden>
+        <p class="operation-explanation">Grammaire régulière : une règle par ligne, par exemple <code>S -&gt; aS | b | ε</code>.</p>
+        <label class="panel-field">Grammaire
+          <textarea id="grammar-editor" rows="6" spellcheck="false">S -> aS | b | ε</textarea>
+        </label>
+        <label class="panel-field">Mot à dériver
+          <input id="grammar-word" type="text" autocomplete="off">
+        </label>
+        <div class="quick-operations">
+          <button type="button" data-operation-key="from_regular_grammar">Grammaire → NFA</button>
+          <button type="button" data-operation-key="to_regular_grammar">Automate → grammaire</button>
+          <button type="button" data-operation-key="derivation_trees">Arbres de dérivation</button>
+        </div>
+      </section>
+    </aside>
+
+    <dialog id="state-dialog" class="editor-dialog">
+      <form id="state-form">
+        <div class="dialog-heading">
+          <div><span class="help-eyebrow">ÉTAT</span><h2>Modifier l'état</h2></div>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Fermer">×</button>
+        </div>
+        <label class="form-field">Nom de l'état
+          <input id="state-name" type="text" required maxlength="40" autocomplete="off">
+        </label>
+        <label class="check-field"><input id="state-initial" type="checkbox"> État initial</label>
+        <label class="check-field"><input id="state-final" type="checkbox"> État final</label>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-close-dialog>Annuler</button>
+          <button class="button button-primary" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="transition-dialog" class="editor-dialog">
+      <form id="transition-form">
+        <div class="dialog-heading">
+          <div><span class="help-eyebrow">TRANSITION</span><h2 id="transition-title">Étiquettes</h2></div>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Fermer">×</button>
+        </div>
+        <label class="form-field">Symboles, séparés par des virgules
+          <input id="transition-labels" type="text" required autocomplete="off">
+        </label>
+        <p id="transition-note" class="field-note">Exemple : <code>a, b</code></p>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-close-dialog>Annuler</button>
+          <button class="button button-primary" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="examples-dialog" class="editor-dialog examples-dialog">
+      <div class="dialog-heading">
+        <div><span class="help-eyebrow">BIBLIOTHÈQUE</span><h2>Choisir un exemple</h2></div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Fermer">×</button>
+      </div>
+      <div id="examples-list" class="examples-list"></div>
+    </dialog>
+
+    <script src="/static/vendor/cytoscape.min.js"></script>
+    <script type="module" src="/static/js/main.js"></script>
+  </body>
+</html>

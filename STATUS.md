@@ -97,7 +97,40 @@
 | 6.12 | `simulate_word()` | OK | 2 | Traces DFA/NFA et résultat comparés aux méthodes publiques |
 | 6.13 | `compare_automata()` | OK | 1 | Témoin vérifié par acceptation des deux automates |
 | 6.14 | `render_svg()` | OK | 1 | Rendu Graphviz réel, état surligné vérifié |
-| 6.15 | Application Streamlit | OK | 2 | AppTest : chargement, exemples DFA/NFA/GNFA et validation lisible |
+
+## LOT 7 — backend FastAPI de l'éditeur visuel
+
+| N° du sujet | Méthode / service | Statut | Nb de tests | Oracle utilisé |
+|---|---|---:|---:|---|
+| 7.1 | `GET /api/catalog` | OK | 1 | Métadonnées vérifiées contre `OPERATION_CATALOG` |
+| 7.2 | `POST /api/validate` | OK | 2 | Validation DFA incomplet et schéma invalide |
+| 7.3 | `POST /api/execute` | OK | 3 + balayage catalogue | TestClient; toutes les 61 opérations sur chaque type compatible |
+| 7.4 | `POST /api/simulate` | OK | 2 | Trace/acceptation comparées aux services publics |
+| 7.5 | `POST /api/compare` | OK | 2 | Équivalence, isomorphisme et erreur de requête via TestClient |
+| 7.6 | `POST /api/render` | OK | 2 | Rendu Graphviz réel et surlignage vérifié |
+| 7.7 | `POST /api/export` (SVG, PNG, TikZ, JSON) | OK | 5 | Types MIME, contenu rendu et format invalide |
+| 7.8 | `POST /api/grammar` | OK | 3 | Grammaire textuelle, conversion inverse et production invalide |
+| 7.9 | Format éditeur ↔ DFA/NFA/GNFA | OK | 4 | Aller-retour de langage et positions; alphabet GNFA inféré |
+| 7.10 | Fichiers statiques et erreurs HTTP JSON | OK | 3 | CSS servi, page éditeur à la racine et erreur 404 sans traceback |
+
+## LOT 8 — éditeur visuel
+
+| N° du sujet | Méthode / service | Statut | Nb de tests | Oracle utilisé |
+|---|---|---:|---:|---|
+| 8.1 | Dessin, édition, simulation et export SVG | OK | 1 | Playwright Chromium : interactions réelles, API et téléchargement SVG |
+| 8.2 | Exemples et sélection du second automate | OK | 1 | Playwright Chromium : six exemples, ouverture NFA et sélecteur d'onglets |
+| 8.3 | Assets statiques hors ligne et inclusion du paquet | OK | 1 | Absence de requête externe en navigateur; contenu du wheel inspecté |
+
+## LOT 9 — palette et outils avancés de l'éditeur
+
+| N° du sujet | Méthode / service | Statut | Nb de tests | Oracle utilisé |
+|---|---|---:|---:|---|
+| 9.1 | Palette filtrée par catalogue, famille et type | OK | 1 | Playwright : chaque opération vérifiée pour DFA, NFA et GNFA |
+| 9.2 | Formulaires et exécution depuis l'interface | OK | 9 | Playwright : chaque type d'argument et un échantillon de chaque famille |
+| 9.3 | Résultats SVG, surlignage et ouverture en nouvel onglet | OK | 8 | Rendus Graphviz, surlignage d'états, layout Cytoscape |
+| 9.4 | Comparaison et alphabets différents | OK | 3 | Playwright; API : témoin vide et union d'alphabets |
+| 9.5 | Conversions regex | OK | 4 | Playwright : Thompson, dérivées, élimination et Arden |
+| 9.6 | Grammaires et arbres de dérivation SVG | OK | 4 | Playwright et structure récursive renvoyée par l'API |
 
 Validation LOT 2 : `python -m pytest` (240 réussis) et
 `python -m pytest --doctest-modules` (282 réussis).
@@ -109,6 +142,8 @@ Validation LOT 5 : `python -m pytest` (391 réussis) et
 `python -m pytest --doctest-modules` (460 réussis).
 Validation LOT 6 : Ruff réussi, `python -m pytest` (504 réussis) et
 `python -m pytest --doctest-modules` (579 réussis).
+Validation LOT 7 : Ruff réussi, `python -m pytest` (534 réussis) et
+`python -m pytest --doctest-modules` (610 réussis).
 
 ## Audit final
 
@@ -116,15 +151,15 @@ Les familles d’algorithmes DFA/NFA/GNFA, grammaires et conversions regex ont
 été complétées par des cas différentiels déterministes sur 200 entrées ou
 paires aléatoires; les sources et oracles sont dans `test_analyse`,
 `test_conversions`, `test_minimisation`, `test_nfa_algorithms` et
-`test_regex_conversions`. Les méthodes Graphviz et les services/UI n’ont pas
-d’oracle de langage aléatoire : ils restent vérifiés par rendu réel, tests de
-schéma/aller-retour et AppTest; ils ne sont pas présentés comme ayant 200 cas
-différentiels aléatoires.
+`test_regex_conversions`. Les méthodes Graphviz, les services API et l’éditeur
+web n’ont pas d’oracle de langage aléatoire : ils restent vérifiés par rendu
+réel, tests de schéma/aller-retour, TestClient et Playwright; ils ne sont pas
+présentés comme ayant 200 cas différentiels aléatoires.
 
-Le catalogue Streamlit contient 61 opérations;
-`test_every_catalogued_operation_is_runnable` les exécute pour chaque type
-compatible. Les services de chargement, sérialisation, simulation,
-comparaison et rendu ont aussi des tests dédiés.
+Le catalogue des services contient 61 opérations;
+`test_every_catalogued_operation_is_runnable` et le test API les exécutent sur
+chaque type compatible. Les services de chargement, sérialisation, simulation,
+comparaison et rendu ainsi que les routes FastAPI ont des tests dédiés.
 
 L’audit a corrigé deux défauts : la minimisation pouvait rendre
 `residual_automaton()` partiel malgré son contrat de complétude, et la
@@ -133,3 +168,78 @@ conversion héritée NFA/GNFA pouvait produire une regex refusée par le parseur
 Après l’audit final : `python -m pytest` (508 réussis),
 `python -m pytest --doctest-modules` (584 réussis) et
 `python -m ruff check automata_extensions tests app` (réussi).
+
+Validation LOT 8 : Ruff réussi, `python -m pytest -q` (537 réussis),
+`python -m pytest --doctest-modules -q` (613 réussis); le wheel inclut tous les
+assets HTML, CSS, JavaScript et Cytoscape locaux.
+
+Validation LOT 9 : Ruff réussi, `python -m pytest -q` (559 réussis),
+`python -m pytest --doctest-modules -q` (635 réussis); le wheel contient les
+modules de palette et d'arbres de dérivation.
+
+## LOT 10 — validation finale
+
+| Vérification | Résultat |
+|---|---|
+| Automates de référence | 10 automates classiques; états accessibles, nombre d'états minimaux, mots connus et regex comparées par force brute jusqu'à longueur 6 |
+| Catalogue HTTP | 61 opérations exécutées pour chaque type compatible; valeurs comparées aux méthodes publiques et langages des résultats comparés jusqu'à longueur 6 |
+| Catalogue Playwright | 61 opérations choisies dans Ctrl+K, formulaire rempli, texte et images vérifiés; console, erreurs page et réponses/requêtes réseau surveillées |
+| Dessin Playwright | 3 états, boucle, flèches opposées, final, suppression avec historique, DFA → NFA → GNFA avec erreur visible, export/import JSON identique |
+| Cas limites API | Mot de 1 000 symboles, noms Unicode/quotes/chiffres, symbole multi-caractère rejeté lisiblement, JSON corrompu, alphabets distincts, 30 états sous 3 s |
+| Tests de mutation | 5 mutations détectées par les tests ciblés; fichiers sources restaurés octet pour octet après chaque mutation |
+| Suite avec couverture | 639 réussis; couverture Python globale 93 % |
+| Doctests | 715 réussis |
+| Ruff | Réussi |
+| Avertissements | 2 non bloquants : dépréciation `audioop` de `pydub` et fixture `base_url` de `pytest-playwright` |
+| `automata/` | Aucun diff depuis le commit de vendor `e895b42` |
+| Audit UX | Parcours Playwright : dessiner un DFA, accepter `a`, minimiser de 3 à 2 états et ouvrir le résultat |
+| Démarrage vierge | Canvas vide présenté comme « À construire » avec indication d'ajouter un état; pas d'erreur de validation trompeuse |
+| Dépendance historique | `app/main.py` et Streamlit supprimés après couverture catalogue par l'éditeur et les tests Playwright |
+| Captures | `docs/img/editor_canvas.png` et `docs/img/editor_minimisation.png`, générées via Playwright |
+
+### Couverture Python
+
+Commande : `python -m pytest --cov=automata_extensions --cov=app --cov-report=term-missing`.
+Les motifs d'exclusion dans `pyproject.toml` écartent explicitement
+`automata/`.
+
+| Périmètre | Instructions | Non couvertes | Couverture |
+|---|---:|---:|---:|
+| `automata_extensions` | 1 234 | 53 | 96 % |
+| `app` | 641 | 83 | 87 % |
+| Total | 1 875 | 136 | 93 % |
+
+Lignes manquantes et justification :
+
+| Fichier | Lignes non couvertes | Justification |
+|---|---|---|
+| `automata_extensions/fa/mixins/analyse.py` | 46, 134-136, 152-154, 551, 629, 631, 636, 853 | Gardes d'états invalides et branches d'exception/états particuliers; les parcours et résultats nominaux sont vérifiés par oracle. |
+| `automata_extensions/fa/mixins/conversions.py` | 24, 95, 120, 186-188, 349 | Cas défensifs et structures d'entrée atypiques; les transformations usuelles ont des oracles différentiels et des tests d'immuabilité. |
+| `automata_extensions/fa/mixins/grammaire.py` | 22, 84, 86, 95, 112, 157, 299, 307 | Erreurs de construction de grammaire et branches de dérivation sans résultat; les conversions et dérivations valides sont comparées à leur automate. |
+| `automata_extensions/fa/mixins/visualisation.py` | 58-60, 114, 350 | Rendu Graphviz en échec et entrées d'export non prises en charge; le rendu réel de chaque format valide est testé. |
+| `automata_extensions/fa/nfa.py` | 25 | Branche de validation exceptionnelle du constructeur de conversion; les conversions NFA valides sont contrôlées par langage. |
+| `automata_extensions/regex/conversions.py` | 76, 81, 94, 98, 146, 192, 208, 235, 240, 258, 277, 324, 335, 339, 350, 369, 372, 376, 388-389, 394, 505, 519, 643 | Syntaxes invalides et combinaisons regex rares; 200 regex valides sont comparées à automata-lib et les erreurs API usuelles sont testées. |
+| `app/editor_format.py` | 31, 33, 42, 50, 54, 56, 65, 67, 72, 75, 79, 92, 95, 98, 102, 104, 112-118, 122, 133, 141, 158, 255 | Gardes de schéma/coordonnées, identifiants dupliqués, regex GNFA invalide et normalisation d'états non textuels; les erreurs représentatives et les aller-retours DFA/NFA/GNFA sont testés. |
+| `app/server.py` | 52, 72, 88, 93, 127, 138, 147, 152, 155, 159, 171, 185, 207-208, 219, 270, 360, 375, 404 | Handler générique 500 et variantes rares de validation/dispatch; les routes nominales et erreurs lisibles de chaque endpoint sont couvertes. |
+| `app/services.py` | 174, 176, 209, 222, 228, 244, 247, 252, 261, 277-278, 337, 345-346, 350, 355, 358, 361, 384, 400, 434, 442, 458, 503, 523, 527, 531, 535-536, 544, 568-569, 585-586, 601-617, 625, 629 | Branches de paramètres absents, incompatibilités et erreurs Graphviz; les 61 opérations autorisées sont exécutées avec comparaison directe sur chaque type compatible. |
+
+### Étape D — finitions et audit UX
+
+| Vérification | Résultat |
+|---|---|
+| Prise en main sans automate | État neutre « À construire » et conseil d'ajouter le premier état; l'erreur serveur brute n'est plus affichée pour un brouillon vide |
+| Parcours DFA débutant | Playwright dessine 3 états, marque un état final, accepte `a`, minimise à 2 états et ouvre le résultat dans un onglet |
+| Latence des résultats sans automate transformé | Le SVG « Résultat » réutilise le SVG « Avant » quand aucun surlignage n'est demandé, évitant un rendu Graphviz en double |
+| Streamlit | Interface supprimée; l'éditeur et le catalogue sont couverts par tests HTTP et Playwright |
+| Captures d'écran | Deux vues de l'éditeur générées par Chromium/Playwright et référencées dans le README |
+| Validation après changements | `python -m pytest --cov=automata_extensions --cov=app --cov-report=term-missing` (639 réussis); `python -m pytest --doctest-modules` (715 réussis); Ruff réussi |
+
+### Résultats des mutations temporaires
+
+| Comportement cassé temporairement | Test(s) en échec | Résultat |
+|---|---|---|
+| Complément sans complétion d'un DFA partiel | `test_complement_accepts_exactly_the_rejected_words` (5 échecs) | Mutation détectée |
+| `trim` conserve les états inaccessibles | `test_trim_preserves_language_and_returns_a_new_trim_automaton` (3 échecs) | Mutation détectée |
+| Symbole de transition altéré à l'export | `test_editor_format_round_trip_preserves_language_and_positions` (1 échec) | Mutation détectée |
+| États finaux oubliés à l'export | `test_editor_format_round_trip_preserves_language_and_positions` (2 échecs) | Mutation détectée |
+| Trace de simulation décalée | `test_trace_matches_automata_lib_stepwise_configurations` (5 échecs) | Mutation détectée |

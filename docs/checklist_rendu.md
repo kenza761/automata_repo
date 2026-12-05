@@ -2,14 +2,14 @@
 
 ## Projet
 
-- [ ] `python -m pip install -e .` fonctionne dans un environnement propre.
+- [ ] `python -m pip install -e ".[app,test]"` fonctionne dans un environnement propre.
 - [ ] Graphviz est installé et `dot` est accessible depuis le `PATH`.
 - [ ] `python -m pytest` passe.
 - [ ] `python -m pytest --doctest-modules` passe.
 - [ ] `python -m ruff check automata_extensions tests app` passe.
 - [ ] `python demo.py` se termine et génère les quatre images dans `docs/img/`.
-- [ ] `streamlit run app/main.py` démarre et les parcours du script vidéo sont
-      vérifiés.
+- [ ] `python -m uvicorn app.server:app --reload` démarre l'éditeur et les
+      parcours Playwright sont vérifiés.
 - [ ] `STATUS.md` correspond aux résultats réellement exécutés; aucun statut
       « OK » n'est ajouté sans pytest vert.
 - [ ] `automata/` est inchangé.
@@ -32,7 +32,7 @@
 
 - [ ] Titre public exact : `NOM_Prenom`.
 - [ ] La vidéo présente le terminal, les familles d'algorithmes, la comparaison,
-      la simulation pas à pas et le site Streamlit.
+      la simulation pas à pas et l'éditeur visuel FastAPI.
 - [ ] La description ou les paramètres de publication indiquent **« pas conçue
       pour les enfants »**.
 - [ ] Aucun secret, jeton, courriel privé ou chemin personnel n'est visible.

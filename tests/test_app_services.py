@@ -1,10 +1,8 @@
-"""Tests for the Streamlit application's automata service layer."""
+"""Tests for the automata services used by the FastAPI editor."""
 
 import json
-from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from app.services import (
     OPERATION_CATALOG,
@@ -180,7 +178,7 @@ def test_execute_operation_returns_automaton_and_rejects_unknown_key() -> None:
         execute_operation(_dfa(), "unvalidated_operation")
 
 
-def test_execute_operation_reports_alphabet_mismatch() -> None:
+def test_execute_operation_aligns_different_alphabets() -> None:
     other = ExtendedDFA(
         states=frozenset({"p"}),
         input_symbols=frozenset({"x"}),
@@ -189,9 +187,16 @@ def test_execute_operation_reports_alphabet_mismatch() -> None:
         final_states=frozenset(),
         allow_partial=True,
     )
+    left = _dfa()
 
-    with pytest.raises(ValueError, match="alphabet"):
-        execute_operation(_dfa(), "union", other=other)
+    result = execute_operation(left, "union", other=other)
+
+    assert result.automaton is not None
+    assert result.automaton.input_symbols == frozenset({"a", "b", "x"})
+    assert result.automaton.accepts("a")
+    assert not result.automaton.accepts("x")
+    assert left.input_symbols == frozenset({"a", "b"})
+    assert other.input_symbols == frozenset({"x"})
 
 
 def test_execute_operation_runs_regex_conversion() -> None:
@@ -286,40 +291,3 @@ def test_render_svg_calls_public_visualization_api() -> None:
 
     assert "<svg" in svg
     assert "gold" in svg
-
-
-def test_streamlit_application_smoke_loads() -> None:
-    app = AppTest.from_file(str(Path(__file__).parents[1] / "app" / "main.py"))
-
-    app.run(timeout=60)
-
-    assert not app.exception
-    assert any("Laboratoire d'automates" in title.value for title in app.title)
-    app.selectbox(key="preset_choice").select("nfa_contains_aa")
-    app.button(key="load_preset").click()
-    app.run(timeout=60)
-
-    assert not app.exception
-    assert any("ExtendedNFA" in heading.value for heading in app.subheader)
-    app.selectbox(key="preset_choice").select("gnfa_recognizes_a")
-    app.button(key="load_preset").click()
-    app.run(timeout=60)
-
-    assert not app.exception
-    assert any("ExtendedGNFA" in heading.value for heading in app.subheader)
-
-
-def test_streamlit_shows_validation_error_without_traceback() -> None:
-    app = AppTest.from_file(str(Path(__file__).parents[1] / "app" / "main.py"))
-    app.run(timeout=60)
-    app.text_area(key="automaton_json").set_value("{invalid")
-    submit = next(
-        button
-        for button in app.button
-        if button.key.startswith("FormSubmitter:automaton_form-")
-    )
-    submit.click()
-    app.run(timeout=60)
-
-    assert not app.exception
-    assert any("JSON invalide" in item.value for item in app.error)

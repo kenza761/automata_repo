@@ -1,1 +1,1 @@
-"""Local Streamlit application for automata-extensions."""
+"""Local web application for automata-extensions."""
