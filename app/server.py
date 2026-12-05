@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -36,6 +36,12 @@ app.mount(
     StaticFiles(directory=Path(__file__).parent / "static", html=True),
     name="static",
 )
+
+
+@app.get("/", include_in_schema=False)
+def editor_page() -> FileResponse:
+    """Serve the visual editor shell."""
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.exception_handler(RequestValidationError)

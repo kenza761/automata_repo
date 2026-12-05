@@ -112,7 +112,15 @@
 | 7.7 | `POST /api/export` (SVG, PNG, TikZ, JSON) | OK | 5 | Types MIME, contenu rendu et format invalide |
 | 7.8 | `POST /api/grammar` | OK | 3 | Grammaire textuelle, conversion inverse et production invalide |
 | 7.9 | Format éditeur ↔ DFA/NFA/GNFA | OK | 4 | Aller-retour de langage et positions; alphabet GNFA inféré |
-| 7.10 | Fichiers statiques et erreurs HTTP JSON | OK | 2 | `GET /static/` et réponse d'erreur 404 sans traceback |
+| 7.10 | Fichiers statiques et erreurs HTTP JSON | OK | 3 | CSS servi, page éditeur à la racine et erreur 404 sans traceback |
+
+## LOT 8 — éditeur visuel
+
+| N° du sujet | Méthode / service | Statut | Nb de tests | Oracle utilisé |
+|---|---|---:|---:|---|
+| 8.1 | Dessin, édition, simulation et export SVG | OK | 1 | Playwright Chromium : interactions réelles, API et téléchargement SVG |
+| 8.2 | Exemples et sélection du second automate | OK | 1 | Playwright Chromium : six exemples, ouverture NFA et sélecteur d'onglets |
+| 8.3 | Assets statiques hors ligne et inclusion du paquet | OK | 1 | Absence de requête externe en navigateur; contenu du wheel inspecté |
 
 Validation LOT 2 : `python -m pytest` (240 réussis) et
 `python -m pytest --doctest-modules` (282 réussis).
@@ -150,3 +158,7 @@ conversion héritée NFA/GNFA pouvait produire une regex refusée par le parseur
 Après l’audit final : `python -m pytest` (508 réussis),
 `python -m pytest --doctest-modules` (584 réussis) et
 `python -m ruff check automata_extensions tests app` (réussi).
+
+Validation LOT 8 : Ruff réussi, `python -m pytest -q` (537 réussis),
+`python -m pytest --doctest-modules -q` (613 réussis); le wheel inclut tous les
+assets HTML, CSS, JavaScript et Cytoscape locaux.

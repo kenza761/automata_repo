@@ -33,8 +33,9 @@ python -m pip install -e ".[app]"
 uvicorn app.server:app --reload
 ```
 
-L'API interactive est disponible sur `http://127.0.0.1:8000/docs`; les assets
-statiques sont servis sous `/static/`. Les routes `/api/catalog`, `/api/validate`,
+L'éditeur visuel est disponible sur `http://127.0.0.1:8000/`. Cytoscape.js et
+ses assets sont servis localement (aucune dépendance CDN); l'API interactive
+est sur `/docs`. Les routes `/api/catalog`, `/api/validate`,
 `/api/execute`, `/api/simulate`, `/api/compare`, `/api/render`, `/api/export`
 et `/api/grammar` exposent les services testés avec un document d'automate
 éditeur : identifiants d'états et positions `x`/`y`, état initial, états finaux
@@ -44,6 +45,14 @@ entrées approuvées dans `STATUS.md`.
 
 L'ancienne interface Streamlit reste lançable pendant la transition avec
 `streamlit run app/main.py`.
+
+Les tests navigateur s'installent et s'exécutent avec :
+
+```shell
+python -m pip install -e ".[app,test]"
+python -m playwright install chromium
+python -m pytest tests/test_editor_e2e.py
+```
 
 ## Exemples et diagrammes
 

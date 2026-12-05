@@ -61,10 +61,17 @@ def _examples() -> dict[type, dict[str, Any]]:
 
 
 def test_static_assets_are_served() -> None:
-    response = client.get("/static/")
+    response = client.get("/static/styles.css")
 
     assert response.status_code == 200
-    assert "Éditeur visuel" in response.text
+    assert ".canvas" in response.text
+
+
+def test_root_serves_visual_editor_page() -> None:
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "vendor/cytoscape.min.js" in response.text
 
 
 def test_catalog_lists_families_and_approved_operations() -> None:

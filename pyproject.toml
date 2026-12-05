@@ -25,6 +25,7 @@ app = [
     "httpx2>=2.0.0",
     "uvicorn[standard]>=0.30.0",
 ]
+test = ["pytest-playwright>=0.7.0"]
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -39,7 +40,13 @@ include = [
 exclude = ["tests", "tests.*"]
 
 [tool.setuptools.package-data]
-app = ["static/*.html"]
+app = [
+    "static/*.html",
+    "static/*.css",
+    "static/js/*.js",
+    "static/vendor/*.js",
+    "static/vendor/*.txt",
+]
 automata = ["py.typed"]
 
 [tool.pytest.ini_options]

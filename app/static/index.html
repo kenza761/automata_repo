@@ -3,12 +3,176 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Éditeur d'automates</title>
+    <meta name="theme-color" content="#111522">
+    <title>Atelier — Automates finis</title>
+    <link rel="stylesheet" href="/static/styles.css">
   </head>
   <body>
-    <main>
-      <h1>Éditeur visuel d'automates</h1>
-      <p>Le backend est prêt. L'API interactive est disponible sur <a href="/docs">/docs</a>.</p>
-    </main>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Atelier, accueil">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          <span><strong>Atelier</strong><small>automates finis</small></span>
+        </a>
+        <div class="run-controls" role="group" aria-label="Simulation du mot">
+          <label class="word-entry">
+            <span class="sr-only">Mot à simuler</span>
+            <span class="input-prefix" aria-hidden="true">w =</span>
+            <input id="word-input" type="text" autocomplete="off" spellcheck="false"
+              placeholder="saisir un mot" aria-label="Mot à simuler">
+          </label>
+          <button id="run-button" class="button button-primary" type="button">Exécuter</button>
+          <button id="step-button" class="button button-quiet" type="button">Pas à pas</button>
+          <button id="next-step-button" class="button button-icon" type="button"
+            aria-label="Étape suivante" title="Étape suivante" disabled>→</button>
+          <button id="reset-button" class="button button-quiet" type="button">Réinitialiser</button>
+        </div>
+        <div class="run-summary">
+          <span id="run-status" class="run-status" aria-live="polite">Prêt</span>
+          <span id="step-count" class="step-count">0/0</span>
+        </div>
+      </header>
+
+      <nav class="tabbar" aria-label="Automates ouverts">
+        <div id="tabs" class="tabs"></div>
+        <span id="open-count" class="open-count">DFA 1 — 1 ouvert</span>
+        <button id="new-tab-button" class="button button-icon add-tab"
+          type="button" aria-label="Nouvel automate" title="Nouvel automate">+</button>
+      </nav>
+
+      <section class="contextbar" aria-label="Propriétés de l'automate">
+        <label class="select-field">
+          <span>Type</span>
+          <select id="type-select" aria-label="Type d'automate">
+            <option value="DFA">DFA</option>
+            <option value="NFA">NFA</option>
+            <option value="GNFA">GNFA</option>
+          </select>
+        </label>
+        <label class="select-field second-select">
+          <span>Second automate</span>
+          <select id="second-automaton" aria-label="Second automate">
+            <option value="">Aucun</option>
+          </select>
+        </label>
+        <div id="validation" class="validation-pill" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="validation-text">Vérification…</span>
+        </div>
+        <div id="validation-details" class="validation-details" hidden></div>
+      </section>
+
+      <main class="workspace">
+        <div id="cy" class="canvas" role="application"
+          aria-label="Canvas de l'automate. Choisir État ou Transition dans le dock pour dessiner."></div>
+        <section id="help-card" class="help-card" aria-labelledby="help-title">
+          <button id="help-close" class="help-close" type="button"
+            aria-label="Fermer l'aide" title="Ne plus afficher">×</button>
+          <span class="help-eyebrow">POUR COMMENCER</span>
+          <h1 id="help-title">Votre premier automate en trois gestes</h1>
+          <ol>
+            <li><span>1</span>Choisissez <strong>État</strong>, puis cliquez sur le canevas.</li>
+            <li><span>2</span>Choisissez <strong>Transition</strong>, cliquez deux états et saisissez <code>a</code>.</li>
+            <li><span>3</span>Revenez en <strong>Sélection</strong>, double-cliquez un état pour le rendre final, puis testez un mot.</li>
+          </ol>
+          <p>Astuce : <kbd>Suppr</kbd> efface, <kbd>Ctrl Z</kbd> annule.</p>
+        </section>
+        <div id="canvas-hint" class="canvas-hint" aria-live="polite"></div>
+      </main>
+
+      <footer class="dock" aria-label="Outils de l'éditeur">
+        <div class="dock-tools">
+          <button id="tool-select" class="dock-button" type="button" aria-pressed="true">
+            <span class="tool-glyph" aria-hidden="true">↖</span>
+            <span>Sélection</span><kbd>V</kbd>
+          </button>
+          <button id="tool-state" class="dock-button" type="button" aria-pressed="false">
+            <span class="tool-glyph state-glyph" aria-hidden="true">○</span>
+            <span>État</span><kbd>S</kbd>
+          </button>
+          <button id="tool-transition" class="dock-button" type="button" aria-pressed="false">
+            <span class="tool-glyph transition-glyph" aria-hidden="true">↗</span>
+            <span>Transition</span><kbd>T</kbd>
+          </button>
+          <span class="dock-divider" aria-hidden="true"></span>
+          <button id="examples-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">✦</span><span>Exemples</span>
+          </button>
+          <button id="open-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">↥</span><span>Ouvrir</span>
+          </button>
+          <input id="open-file" class="sr-only" type="file" accept=".json,application/json"
+            aria-label="Ouvrir un fichier JSON">
+          <button id="save-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">↧</span><span>Enregistrer</span>
+          </button>
+          <label class="export-select">
+            <span class="sr-only">Format d'export</span>
+            <select id="export-format" aria-label="Format d'export">
+              <option value="svg">SVG</option>
+              <option value="png">PNG</option>
+              <option value="tikz">TikZ</option>
+              <option value="json">JSON</option>
+            </select>
+          </label>
+          <button id="export-button" class="dock-button" type="button">
+            <span class="tool-glyph" aria-hidden="true">⇧</span><span>Exporter</span>
+          </button>
+          <span class="dock-divider" aria-hidden="true"></span>
+          <button id="all-operations-button" class="dock-button dock-more" type="button">
+            <span>Tout le reste</span><kbd>Ctrl K</kbd>
+          </button>
+        </div>
+        <span class="dock-caption">Atelier d'automates</span>
+      </footer>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <dialog id="state-dialog" class="editor-dialog">
+      <form id="state-form">
+        <div class="dialog-heading">
+          <div><span class="help-eyebrow">ÉTAT</span><h2>Modifier l'état</h2></div>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Fermer">×</button>
+        </div>
+        <label class="form-field">Nom de l'état
+          <input id="state-name" type="text" required maxlength="40" autocomplete="off">
+        </label>
+        <label class="check-field"><input id="state-initial" type="checkbox"> État initial</label>
+        <label class="check-field"><input id="state-final" type="checkbox"> État final</label>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-close-dialog>Annuler</button>
+          <button class="button button-primary" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="transition-dialog" class="editor-dialog">
+      <form id="transition-form">
+        <div class="dialog-heading">
+          <div><span class="help-eyebrow">TRANSITION</span><h2 id="transition-title">Étiquettes</h2></div>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Fermer">×</button>
+        </div>
+        <label class="form-field">Symboles, séparés par des virgules
+          <input id="transition-labels" type="text" required autocomplete="off">
+        </label>
+        <p id="transition-note" class="field-note">Exemple : <code>a, b</code></p>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-close-dialog>Annuler</button>
+          <button class="button button-primary" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="examples-dialog" class="editor-dialog examples-dialog">
+      <div class="dialog-heading">
+        <div><span class="help-eyebrow">BIBLIOTHÈQUE</span><h2>Choisir un exemple</h2></div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Fermer">×</button>
+      </div>
+      <div id="examples-list" class="examples-list"></div>
+    </dialog>
+
+    <script src="/static/vendor/cytoscape.min.js"></script>
+    <script type="module" src="/static/js/main.js"></script>
   </body>
 </html>
