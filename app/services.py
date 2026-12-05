@@ -459,6 +459,10 @@ def execute_operation(
     values = {} if parameters is None else parameters
 
     try:
+        if spec.argument in {"other", "product"} and other is not None:
+            alphabet = automaton.input_symbols | other.input_symbols
+            automaton = _with_alphabet(automaton, alphabet)
+            other = _with_alphabet(other, alphabet)
         if spec.executor == "regex_to_nfa":
             regex = _required(values, "regex")
             symbols = values.get("input_symbols")
@@ -570,6 +574,9 @@ def compare_automata(
 ) -> ComparisonResult:
     """Compare two automata and obtain their shortest distinguishing word."""
     try:
+        alphabet = first.input_symbols | second.input_symbols
+        first = _with_alphabet(first, alphabet)
+        second = _with_alphabet(second, alphabet)
         return ComparisonResult(
             equivalent=first.is_equivalent(second),
             counterexample=first.counterexample(second),
@@ -577,6 +584,37 @@ def compare_automata(
         )
     except (AutomatonException, RegexException, TypeError, ValueError) as error:
         raise ValueError(f"Comparaison impossible : {error}") from error
+
+
+def _with_alphabet(automaton: ExtendedFA, alphabet: frozenset[str]) -> ExtendedFA:
+    if automaton.input_symbols == alphabet:
+        return automaton
+    if isinstance(automaton, ExtendedDFA):
+        return ExtendedDFA(
+            states=automaton.states,
+            input_symbols=alphabet,
+            transitions=automaton.transitions,
+            initial_state=automaton.initial_state,
+            final_states=automaton.final_states,
+            allow_partial=True,
+        )
+    if isinstance(automaton, ExtendedNFA):
+        return ExtendedNFA(
+            states=automaton.states,
+            input_symbols=alphabet,
+            transitions=automaton.transitions,
+            initial_state=automaton.initial_state,
+            final_states=automaton.final_states,
+        )
+    if isinstance(automaton, ExtendedGNFA):
+        return ExtendedGNFA(
+            states=automaton.states,
+            input_symbols=alphabet,
+            transitions=automaton.transitions,
+            initial_state=automaton.initial_state,
+            final_state=automaton.final_state,
+        )
+    raise TypeError("Seuls les DFA, NFA et GNFA étendus peuvent être comparés.")
 
 
 def render_svg(

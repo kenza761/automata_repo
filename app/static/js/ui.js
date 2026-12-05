@@ -2,6 +2,7 @@ import { exportAutomaton, validateAutomaton } from "./api.js";
 import { examples } from "./examples.js";
 import { AutomatonEditor } from "./editor.js";
 import { SimulationController } from "./simulation.js";
+import { CommandPanel } from "./command-panel.js";
 
 function element(id) {
   const found = document.getElementById(id);
@@ -88,6 +89,10 @@ export class EditorUI {
       onUpdate: (state) => this.updateSimulationStatus(state),
       onMessage: (message, tone) => this.showMessage(message, tone),
     });
+    this.commandPanel = new CommandPanel(
+      this.editor,
+      (message, tone) => this.showMessage(message, tone),
+    );
     this.bindControls();
     this.populateExamples();
     this.restoreHelpCard();
@@ -129,9 +134,6 @@ export class EditorUI {
     element("open-file").addEventListener("change", (event) => this.openFile(event));
     element("save-button").addEventListener("click", () => this.saveFile());
     element("export-button").addEventListener("click", () => this.exportFile());
-    element("all-operations-button").addEventListener("click", () => {
-      this.showMessage("Le panneau des opérations sera disponible à l'étape C.", "info");
-    });
     element("help-close").addEventListener("click", () => this.dismissHelpCard());
     element("validation").addEventListener("click", () => {
       const details = element("validation-details");
@@ -162,6 +164,11 @@ export class EditorUI {
         this.setTool("select");
         return;
       }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        element("all-operations-button").click();
+        return;
+      }
       if (typing) return;
 
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
@@ -171,9 +178,6 @@ export class EditorUI {
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
         event.preventDefault();
         this.editor.redo();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        element("all-operations-button").click();
       } else if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault();
         this.editor.deleteSelection();
@@ -241,6 +245,7 @@ export class EditorUI {
     if ([...second.options].some((option) => option.value === previous)) {
       second.value = previous;
     }
+    this.commandPanel?.updateContext(tabs, activeId);
   }
 
   updateTabs() {

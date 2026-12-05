@@ -23,6 +23,7 @@ from app.services import (
     simulate_word,
 )
 from automata_extensions import (
+    DerivationTree,
     ExtendedDFA,
     ExtendedFA,
     ExtendedNFA,
@@ -90,6 +91,40 @@ def _jsonable(value: Any) -> Any:
             value, (set, frozenset)
         ) else [_jsonable(item) for item in value]
     return str(value)
+
+
+def _operation_value(value: Any) -> Any:
+    if isinstance(value, DerivationTree):
+        return {
+            "label": value.nonterminal.name,
+            "children": [
+                {"label": child, "terminal": True}
+                if isinstance(child, str)
+                else _operation_value(child)
+                for child in value.children
+            ],
+        }
+    if isinstance(value, RegularGrammar):
+        return None
+    if isinstance(value, (set, frozenset)):
+        return [_operation_value(item) for item in sorted(value, key=repr)]
+    if isinstance(value, (tuple, list)):
+        return [_operation_value(item) for item in value]
+    return _jsonable(value)
+
+
+def _highlighted_states(value: Any, states: frozenset[str]) -> list[str]:
+    if isinstance(value, str):
+        return [value] if value in states else []
+    if isinstance(value, (set, frozenset, tuple, list)):
+        return sorted(
+            {
+                state
+                for item in value
+                for state in _highlighted_states(item, states)
+            }
+        )
+    return []
 
 
 def _warnings(automaton: ExtendedFA) -> list[str]:
@@ -247,6 +282,17 @@ def execute(payload: dict[str, Any]) -> dict[str, Any]:
             if result.automaton is not None
             else None
         )
+        highlightable = {
+            "accessible_states",
+            "coaccessible_states",
+            "useful_states",
+            "reachable_states_from",
+            "predecessor_states",
+            "strongly_connected_components",
+            "epsilon_closure",
+            "distinguishable_pairs",
+            "myhill_nerode_classes",
+        }
         return {
             "text": result.text,
             "svg": (
@@ -255,6 +301,16 @@ def execute(payload: dict[str, Any]) -> dict[str, Any]:
                 else None
             ),
             "automaton": editor_result,
+            "value": (
+                None
+                if result.automaton is not None
+                else _operation_value(result.value)
+            ),
+            "highlighted_states": (
+                _highlighted_states(result.value, automaton.states)
+                if spec.key in highlightable
+                else []
+            ),
         }
     except (TypeError, ValueError, KeyError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

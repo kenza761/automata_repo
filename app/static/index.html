@@ -129,6 +129,133 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+    <dialog id="command-dialog" class="command-dialog" aria-labelledby="command-title">
+      <div class="command-heading">
+        <div>
+          <span class="help-eyebrow">COMMANDES</span>
+          <h2 id="command-title">Que voulez-vous faire ?</h2>
+        </div>
+        <button id="command-close" class="dialog-close" type="button" aria-label="Fermer">×</button>
+      </div>
+      <label class="command-search">
+        <span class="sr-only">Rechercher une opération</span>
+        <input id="command-search" type="search" autocomplete="off"
+          placeholder="Rechercher une opération…">
+        <kbd>↑ ↓</kbd><kbd>Entrée</kbd>
+      </label>
+      <div id="command-results" class="command-results" role="listbox"
+        aria-label="Opérations compatibles"></div>
+      <p id="command-empty" class="empty-result" hidden>Aucune opération ne correspond.</p>
+    </dialog>
+
+    <aside id="workbench-panel" class="workbench-panel" aria-label="Outils avancés" hidden>
+      <div class="workbench-heading">
+        <div>
+          <span class="help-eyebrow">ATELIER</span>
+          <h2>Opérations</h2>
+          <p id="workbench-context" class="workbench-context"></p>
+        </div>
+        <button id="workbench-close" class="dialog-close" type="button"
+          aria-label="Fermer le panneau">×</button>
+      </div>
+      <nav class="workbench-tabs" role="tablist" aria-label="Outils avancés">
+        <button class="workbench-tab active" type="button" role="tab"
+          aria-selected="true" data-workbench-tab="operation">Opération</button>
+        <button class="workbench-tab" type="button" role="tab"
+          aria-selected="false" data-workbench-tab="compare">Comparer</button>
+        <button class="workbench-tab" type="button" role="tab"
+          aria-selected="false" data-workbench-tab="regex">Regex</button>
+        <button class="workbench-tab" type="button" role="tab"
+          aria-selected="false" data-workbench-tab="grammar">Grammaires</button>
+      </nav>
+
+      <section id="workbench-operation" class="workbench-content" role="tabpanel">
+        <div id="operation-placeholder" class="empty-result">
+          Ouvrez la palette avec <kbd>Ctrl K</kbd> et choisissez une opération.
+        </div>
+        <div id="operation-details" hidden>
+          <span id="operation-family" class="help-eyebrow"></span>
+          <h3 id="operation-title"></h3>
+          <p id="operation-explanation" class="operation-explanation"></p>
+          <form id="operation-form">
+            <div id="operation-parameters" class="operation-parameters"></div>
+            <div id="operation-error" class="panel-error" role="alert" hidden></div>
+            <button id="operation-run" class="button button-primary panel-run"
+              type="submit">Exécuter</button>
+          </form>
+          <div id="operation-result" class="operation-result" hidden>
+            <h3>Résultat</h3>
+            <pre id="operation-text" class="result-text"></pre>
+            <div id="tree-result" class="tree-result" hidden></div>
+            <div class="result-images">
+              <figure>
+                <figcaption>Avant</figcaption>
+                <img id="operation-before-image" alt="Automate avant l'opération">
+              </figure>
+              <figure>
+                <figcaption>Résultat</figcaption>
+                <img id="operation-result-image" alt="Automate après l'opération">
+              </figure>
+            </div>
+            <button id="open-operation-result" class="button button-quiet open-result"
+              type="button" hidden>Ouvrir le résultat dans un nouvel onglet</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="workbench-compare" class="workbench-content" role="tabpanel" hidden>
+        <p class="operation-explanation">Compare les langages et les graphes de deux onglets.</p>
+        <label class="panel-field">Premier automate
+          <select id="compare-first"></select>
+        </label>
+        <label class="panel-field">Second automate
+          <select id="compare-second"></select>
+        </label>
+        <div id="compare-error" class="panel-error" role="alert" hidden></div>
+        <button id="compare-run" class="button button-primary panel-run"
+          type="button">Comparer</button>
+        <div id="compare-result" class="operation-result" hidden>
+          <pre id="compare-text" class="result-text"></pre>
+          <div class="result-images">
+            <figure>
+              <figcaption id="compare-first-caption">Premier automate</figcaption>
+              <img id="compare-first-image" alt="Premier automate à comparer">
+            </figure>
+            <figure>
+              <figcaption id="compare-second-caption">Second automate</figcaption>
+              <img id="compare-second-image" alt="Second automate à comparer">
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="workbench-regex" class="workbench-content" role="tabpanel" hidden>
+        <p class="operation-explanation">Conversions entre regex et automates, via Thompson ou les dérivées.</p>
+        <div class="quick-operations">
+          <button type="button" data-operation-key="regex_to_nfa">Regex → NFA (Thompson)</button>
+          <button type="button" data-operation-key="regex_to_dfa_by_derivatives">Regex → DFA (dérivées)</button>
+          <button type="button" data-operation-key="dfa_to_regex_by_state_elimination">DFA → regex (élimination)</button>
+          <button type="button" data-operation-key="dfa_to_regex_by_arden">DFA → regex (Arden)</button>
+        </div>
+        <p class="field-note">Les résultats apparaissent dans l'onglet Opération.</p>
+      </section>
+
+      <section id="workbench-grammar" class="workbench-content" role="tabpanel" hidden>
+        <p class="operation-explanation">Grammaire régulière : une règle par ligne, par exemple <code>S -&gt; aS | b | ε</code>.</p>
+        <label class="panel-field">Grammaire
+          <textarea id="grammar-editor" rows="6" spellcheck="false">S -> aS | b | ε</textarea>
+        </label>
+        <label class="panel-field">Mot à dériver
+          <input id="grammar-word" type="text" autocomplete="off">
+        </label>
+        <div class="quick-operations">
+          <button type="button" data-operation-key="from_regular_grammar">Grammaire → NFA</button>
+          <button type="button" data-operation-key="to_regular_grammar">Automate → grammaire</button>
+          <button type="button" data-operation-key="derivation_trees">Arbres de dérivation</button>
+        </div>
+      </section>
+    </aside>
+
     <dialog id="state-dialog" class="editor-dialog">
       <form id="state-form">
         <div class="dialog-heading">

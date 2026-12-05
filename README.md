@@ -11,11 +11,14 @@ monoïde syntaxique ne sont pas implémentés.
 
 ## Installation
 
-Python 3.10 ou plus récent est requis.
+Python 3.10 ou plus récent est requis. Graphviz doit être installé séparément,
+avec l'exécutable `dot` accessible dans le `PATH` (sous Windows, redémarrer le
+terminal après l'installation).
 
 ```shell
-python -m pip install -e .
-python -m pytest
+python -m pip install -e ".[app,test]"
+python -m playwright install chromium
+python -m pytest --cov=automata_extensions --cov=app --cov-report=term-missing
 python -m pytest --doctest-modules
 python -m ruff check automata_extensions tests app
 ```
@@ -25,7 +28,6 @@ plutôt qu'un paquet installé différent.
 
 ## Lancer l'application
 
-Graphviz doit être installé avec l'exécutable `dot` accessible dans le `PATH`.
 Depuis la racine du dépôt :
 
 ```shell
@@ -43,14 +45,20 @@ et transitions sous forme d'arêtes `{source, target, symbols}`. Le symbole
 `ε` représente une transition epsilon NFA. Les opérations sont limitées aux
 entrées approuvées dans `STATUS.md`.
 
+Dans l'éditeur, `Ctrl+K` ouvre la palette filtrée par famille et type
+d'automate. Le panneau latéral exécute les opérations du catalogue, compare les
+onglets ouverts, convertit regex et grammaires, affiche les arbres de dérivation
+en SVG et permet d'ouvrir les automates produits dans un nouvel onglet.
+Les opérations binaires et la comparaison étendent les deux alphabets à leur
+union; un symbole sans transition reste rejeté par l'automate correspondant.
+
 L'ancienne interface Streamlit reste lançable pendant la transition avec
 `streamlit run app/main.py`.
 
-Les tests navigateur s'installent et s'exécutent avec :
+Les tests navigateur sont inclus dans `python -m pytest`. Pour ne rejouer que
+ceux-ci pendant le développement :
 
 ```shell
-python -m pip install -e ".[app,test]"
-python -m playwright install chromium
 python -m pytest tests/test_editor_e2e.py
 ```
 
@@ -151,6 +159,25 @@ automates générés aléatoirement (200 cas pour les algorithmes indiqués).
 L'audit documente aussi séparément la validation des services Streamlit,
 FastAPI et Graphviz, qui ne sont pas des algorithmes de reconnaissance de
 langage.
+
+Validation finale : 639 tests réussis sous couverture; `automata_extensions`
+est couvert à 96 % (1 234 instructions) et `app` à 80 % (854 instructions).
+Les lignes manquantes et leur justification sont consignées dans `STATUS.md`.
+
+### Limites
+
+- La couverture pytest mesure le Python (`app` et `automata_extensions`), pas
+  les lignes JavaScript/CSS/HTML ni le processus Uvicorn enfant des tests
+  Playwright; les routes sont couvertes par TestClient et les interactions par
+  Playwright Chromium.
+- Les oracles par énumération couvrent les mots jusqu'à la longueur 6. Les
+  tests différentiels aléatoires sont limités aux algorithmes et échantillons
+  précisés dans `STATUS.md`; ils ne constituent pas une preuve formelle.
+- Les symboles d'entrée DFA/NFA sont des caractères uniques, conformément au
+  modèle automata-lib utilisé ici. Les étiquettes GNFA sont des expressions
+  régulières; le GNFA n'est pas directement simulable comme un DFA/NFA.
+- Le rendu SVG/PNG/TikZ requiert Graphviz installé sur la machine. Le serveur
+  et l'éditeur n'utilisent aucun CDN, mais Graphviz reste un prérequis système.
 
 Pour rejouer la démonstration des sorties réellement obtenues et générer les
 diagrammes :

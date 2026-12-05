@@ -180,7 +180,7 @@ def test_execute_operation_returns_automaton_and_rejects_unknown_key() -> None:
         execute_operation(_dfa(), "unvalidated_operation")
 
 
-def test_execute_operation_reports_alphabet_mismatch() -> None:
+def test_execute_operation_aligns_different_alphabets() -> None:
     other = ExtendedDFA(
         states=frozenset({"p"}),
         input_symbols=frozenset({"x"}),
@@ -189,9 +189,16 @@ def test_execute_operation_reports_alphabet_mismatch() -> None:
         final_states=frozenset(),
         allow_partial=True,
     )
+    left = _dfa()
 
-    with pytest.raises(ValueError, match="alphabet"):
-        execute_operation(_dfa(), "union", other=other)
+    result = execute_operation(left, "union", other=other)
+
+    assert result.automaton is not None
+    assert result.automaton.input_symbols == frozenset({"a", "b", "x"})
+    assert result.automaton.accepts("a")
+    assert not result.automaton.accepts("x")
+    assert left.input_symbols == frozenset({"a", "b"})
+    assert other.input_symbols == frozenset({"x"})
 
 
 def test_execute_operation_runs_regex_conversion() -> None:

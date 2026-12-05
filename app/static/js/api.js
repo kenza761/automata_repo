@@ -32,6 +32,31 @@ export async function validateAutomaton(automaton) {
   return response.json();
 }
 
+export async function executeOperation(automaton, operation, parameters, other) {
+  const response = await request(
+    "/api/execute",
+    jsonOptions({ automaton, operation, parameters, other }),
+  );
+  return response.json();
+}
+
+export async function compareAutomata(automaton, other) {
+  const response = await request(
+    "/api/compare",
+    jsonOptions({ automaton, other }),
+  );
+  return response.json();
+}
+
+export async function renderAutomaton(automaton, highlightedStates = []) {
+  const response = await request(
+    "/api/render",
+    jsonOptions({ automaton, highlighted_states: highlightedStates }),
+  );
+  const result = await response.json();
+  return result.svg;
+}
+
 export async function simulateWord(automaton, word) {
   const response = await request(
     "/api/simulate",

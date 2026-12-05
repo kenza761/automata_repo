@@ -206,11 +206,27 @@ export class AutomatonEditor {
     this.activateTab(tab.id);
   }
 
-  openDocument(document, name = "") {
+  openDocument(document, name = "", { layout = false } = {}) {
     if (!TYPES.has(document?.type) || !Array.isArray(document.states)) {
       throw new Error("Ce fichier ne contient pas un automate éditeur reconnu.");
     }
     this.createTab(document.type, { ...document, name: name || document.name });
+    if (layout && this.realNodes().length) {
+      this.realNodes()
+        .union(this.realEdges())
+        .layout({
+          name: "breadthfirst",
+          directed: true,
+          roots: this.cy.getElementById(document.initial_state),
+          padding: 60,
+          spacingFactor: 1.4,
+          animate: false,
+        })
+        .run();
+      this.realNodes().forEach((node) => this.syncDecorations(node));
+      this.persistActive();
+      this.emitChange();
+    }
   }
 
   activateTab(id) {
