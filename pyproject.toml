@@ -19,12 +19,27 @@ dependencies = [
     "typing-extensions>=4.5.0",
 ]
 
+[project.optional-dependencies]
+app = [
+    "fastapi>=0.115.0",
+    "httpx2>=2.0.0",
+    "uvicorn[standard]>=0.30.0",
+]
+
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["automata", "automata.*", "automata_extensions", "automata_extensions.*"]
+include = [
+    "app",
+    "app.*",
+    "automata",
+    "automata.*",
+    "automata_extensions",
+    "automata_extensions.*",
+]
 exclude = ["tests", "tests.*"]
 
 [tool.setuptools.package-data]
+app = ["static/*.html"]
 automata = ["py.typed"]
 
 [tool.pytest.ini_options]

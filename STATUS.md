@@ -99,6 +99,21 @@
 | 6.14 | `render_svg()` | OK | 1 | Rendu Graphviz réel, état surligné vérifié |
 | 6.15 | Application Streamlit | OK | 2 | AppTest : chargement, exemples DFA/NFA/GNFA et validation lisible |
 
+## LOT 7 — backend FastAPI de l'éditeur visuel
+
+| N° du sujet | Méthode / service | Statut | Nb de tests | Oracle utilisé |
+|---|---|---:|---:|---|
+| 7.1 | `GET /api/catalog` | OK | 1 | Métadonnées vérifiées contre `OPERATION_CATALOG` |
+| 7.2 | `POST /api/validate` | OK | 2 | Validation DFA incomplet et schéma invalide |
+| 7.3 | `POST /api/execute` | OK | 3 + balayage catalogue | TestClient; toutes les 61 opérations sur chaque type compatible |
+| 7.4 | `POST /api/simulate` | OK | 2 | Trace/acceptation comparées aux services publics |
+| 7.5 | `POST /api/compare` | OK | 2 | Équivalence, isomorphisme et erreur de requête via TestClient |
+| 7.6 | `POST /api/render` | OK | 2 | Rendu Graphviz réel et surlignage vérifié |
+| 7.7 | `POST /api/export` (SVG, PNG, TikZ, JSON) | OK | 5 | Types MIME, contenu rendu et format invalide |
+| 7.8 | `POST /api/grammar` | OK | 3 | Grammaire textuelle, conversion inverse et production invalide |
+| 7.9 | Format éditeur ↔ DFA/NFA/GNFA | OK | 4 | Aller-retour de langage et positions; alphabet GNFA inféré |
+| 7.10 | Fichiers statiques et erreurs HTTP JSON | OK | 2 | `GET /static/` et réponse d'erreur 404 sans traceback |
+
 Validation LOT 2 : `python -m pytest` (240 réussis) et
 `python -m pytest --doctest-modules` (282 réussis).
 Validation LOT 3 : `python -m pytest` (315 réussis) et
@@ -109,6 +124,8 @@ Validation LOT 5 : `python -m pytest` (391 réussis) et
 `python -m pytest --doctest-modules` (460 réussis).
 Validation LOT 6 : Ruff réussi, `python -m pytest` (504 réussis) et
 `python -m pytest --doctest-modules` (579 réussis).
+Validation LOT 7 : Ruff réussi, `python -m pytest` (534 réussis) et
+`python -m pytest --doctest-modules` (610 réussis).
 
 ## Audit final
 
@@ -121,10 +138,10 @@ d’oracle de langage aléatoire : ils restent vérifiés par rendu réel, tests
 schéma/aller-retour et AppTest; ils ne sont pas présentés comme ayant 200 cas
 différentiels aléatoires.
 
-Le catalogue Streamlit contient 61 opérations;
-`test_every_catalogued_operation_is_runnable` les exécute pour chaque type
-compatible. Les services de chargement, sérialisation, simulation,
-comparaison et rendu ont aussi des tests dédiés.
+Le catalogue des services contient 61 opérations;
+`test_every_catalogued_operation_is_runnable` et le test API les exécutent sur
+chaque type compatible. Les services de chargement, sérialisation, simulation,
+comparaison et rendu ainsi que les routes FastAPI ont des tests dédiés.
 
 L’audit a corrigé deux défauts : la minimisation pouvait rendre
 `residual_automaton()` partiel malgré son contrat de complétude, et la

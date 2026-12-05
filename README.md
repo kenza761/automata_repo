@@ -29,18 +29,21 @@ Graphviz doit être installé avec l'exécutable `dot` accessible dans le `PATH`
 Depuis la racine du dépôt :
 
 ```shell
-python -m pip install -e .
-streamlit run app/main.py
+python -m pip install -e ".[app]"
+uvicorn app.server:app --reload
 ```
 
-La barre latérale accepte les automates DFA, NFA et GNFA via JSON, des exemples
-prédéfinis, un formulaire de validation et l'import/export de fichiers. Les
-huit onglets regroupent l'analyse, la structure, les relations, la
-minimisation, les conversions, les regex, les grammaires et la simulation.
-Les opérations du catalogue sont limitées aux entrées validées de
-`STATUS.md`. La simulation présente une trace et met en évidence les états;
-la comparaison produit un contre-exemple lorsqu'il existe. Les résultats
-textuels et diagrammes SVG sont affichés dans l'interface.
+L'API interactive est disponible sur `http://127.0.0.1:8000/docs`; les assets
+statiques sont servis sous `/static/`. Les routes `/api/catalog`, `/api/validate`,
+`/api/execute`, `/api/simulate`, `/api/compare`, `/api/render`, `/api/export`
+et `/api/grammar` exposent les services testés avec un document d'automate
+éditeur : identifiants d'états et positions `x`/`y`, état initial, états finaux
+et transitions sous forme d'arêtes `{source, target, symbols}`. Le symbole
+`ε` représente une transition epsilon NFA. Les opérations sont limitées aux
+entrées approuvées dans `STATUS.md`.
+
+L'ancienne interface Streamlit reste lançable pendant la transition avec
+`streamlit run app/main.py`.
 
 ## Exemples et diagrammes
 
@@ -136,8 +139,9 @@ deux branches d'héritage tout en permettant un MRO valide.
 Les transformations sont vérifiées par tests d'immuabilité et par comparaison
 à automata-lib, aux langages exhaustifs jusqu'à la longueur six ou à des
 automates générés aléatoirement (200 cas pour les algorithmes indiqués).
-L'audit documente aussi séparément la validation des services Streamlit et
-Graphviz, qui ne sont pas des algorithmes de reconnaissance de langage.
+L'audit documente aussi séparément la validation des services Streamlit,
+FastAPI et Graphviz, qui ne sont pas des algorithmes de reconnaissance de
+langage.
 
 Pour rejouer la démonstration des sorties réellement obtenues et générer les
 diagrammes :
