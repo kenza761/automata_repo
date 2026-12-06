@@ -69,6 +69,47 @@ ceux-ci pendant le développement :
 python -m pytest tests/test_editor_e2e.py
 ```
 
+## Vidéo de démonstration (30 minutes ou plus)
+
+Le script Playwright enregistre les onze chapitres dans des fichiers WebM
+séparés, dans un navigateur visible en 1920 × 1080. La durée par défaut visée
+est de 34 minutes pour les étapes narrées; le script refuse un plan inférieur
+à 31 minutes. Les durées réelles des commandes de qualité, exécutées en direct,
+s’ajoutent au plan et sont reportées dans le minutage après l’enregistrement.
+Les textes exacts des sous-titres, les minutages et les résultats réellement
+retournés par l’API sont écrits dans `docs/video/`. Si le PDF manque, le script
+le génère depuis `docs/documentation.md` avec Chromium.
+
+Installer les dépendances et Chromium :
+
+```shell
+python -m pip install -e ".[app,test,recording]"
+python -m playwright install chromium
+```
+
+Sous Windows, installer FFmpeg, puis ouvrir un nouveau terminal pour que
+l’exécutable soit accessible dans le `PATH` :
+
+```powershell
+winget install Gyan.FFmpeg.Shared
+ffmpeg -version
+```
+
+Enregistrer toute la démonstration, rejouer uniquement le chapitre 6, puis
+assembler les onze chapitres :
+
+```shell
+python scripts/record_demo.py
+python scripts/record_demo.py --cible-minutes 34
+python scripts/record_demo.py --chapitre 6
+python scripts/record_demo.py --assembler
+```
+
+Les vidéos unitaires sont `docs/video/chapitre-01.webm` à
+`docs/video/chapitre-11.webm`; l’assemblage produit `docs/video/demo.mp4`.
+Une erreur de navigateur, d’API ou de commande arrête l’enregistrement et
+conserve une capture de reprise dans `docs/video/reprise/`.
+
 ## Exemples et diagrammes
 
 La démonstration complète est exécutable avec :
