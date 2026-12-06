@@ -1860,7 +1860,6 @@ def run(args: argparse.Namespace) -> int:
             )
             preflight = browser.new_page(viewport={"width": 1920, "height": 1080})
             preflight_errors = install_browser_checks(preflight)
-            preflight.goto(base_url, wait_until="domcontentloaded")
             operations = catalog_operations(preflight, base_url)
             doc_data = documentation_operation_data()
             operation_steps = chapters_for_catalog(
