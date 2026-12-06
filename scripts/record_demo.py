@@ -767,7 +767,9 @@ def add_editor_tour(page: Page, base_url: str) -> None:
     if help_close.is_visible():
         help_close.click()
     editor.locator("#examples-button").click()
-    example = editor.get_by_role("button", name="DFA — finit par ab")
+    example = editor.locator(".example-item").filter(
+        has_text="DFA — finit par ab"
+    )
     example.wait_for(state="visible")
     example.click()
     word = editor.locator("#word-input")
