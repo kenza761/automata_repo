@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import html
+import inspect
 import json
-import math
 import os
 import re
 import shutil
@@ -21,6 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from string import Formatter
 from typing import Any
 
 from playwright.sync_api import (
@@ -36,21 +37,18 @@ from playwright.sync_api import (
 
 ROOT = Path(__file__).resolve().parents[1]
 VIDEO_DIR = ROOT / "docs" / "video"
+NARRATION_PATH = VIDEO_DIR / "narration.fr.json"
 SEGMENT_DIR = VIDEO_DIR / "chapitres"
 RECOVERY_DIR = VIDEO_DIR / "reprise"
-BASE_MINUTES = (2, 3, 3, 4, 4, 4, 4, 4, 2.5, 3, 1)
-BASE_SECONDS = sum(BASE_MINUTES) * 60
 WORDS_PER_SECOND = 2.3
-MINIMUM_PLANNED_MINUTES = 31
+MINIMUM_PLANNED_SECONDS = 31 * 60
+MAXIMUM_PLANNED_SECONDS = 58 * 60
 
 
 @dataclass(frozen=True)
 class Chapter:
     number: int
     title: str
-    target_minutes: float
-    families: tuple[str, ...] = ()
-    intro: str = ""
 
 
 @dataclass
@@ -59,7 +57,7 @@ class Step:
     narration: str
     visual_html: str
     minimum_action_seconds: float = 2.0
-    action: Callable[[Page, str], None] | None = None
+    action: Callable[[Page, str], Any] | None = None
     duration_seconds: float = field(init=False)
 
     def __post_init__(self) -> None:
@@ -76,169 +74,45 @@ class Recording:
     docs_server: ThreadingHTTPServer | None
 
 
-CHAPTERS = (
-    Chapter(
-        1,
-        "Introduction",
-        2,
-        intro=(
-            "Bienvenue dans Automata Extensions. Nous allons parcourir une "
-            "bibliothèque pédagogique d’automates finis et son éditeur visuel, "
-            "en nous appuyant sur les résultats réellement calculés pendant "
-            "cette démonstration. La copie d’automata-lib reste séparée du "
-            "code ajouté au projet."
-        ),
-    ),
-    Chapter(
-        2,
-        "Architecture et code",
-        3,
-        intro=(
-            "L’architecture combine les classes de la bibliothèque amont et "
-            "des mixins sans état. ExtendedFA rassemble les comportements "
-            "communs; les classes DFA, NFA et GNFA spécialisent les modèles. "
-            "Les transformations produisent de nouveaux automates, ce qui "
-            "permet de composer les opérations sans altérer leur entrée. "
-            "Dans les sources, nous allons lire la base partagée, un mixin "
-            "d’analyse et une méthode documentée avec sa complexité."
-        ),
-    ),
-    Chapter(
-        3,
-        "Prise en main de l’éditeur",
-        3,
-        families=("Simulation",),
-        intro=(
-            "L’éditeur fournit un canevas, une bibliothèque d’exemples, une "
-            "palette filtrée par type et un panneau de résultats. Je charge "
-            "un automate fourni par le projet, saisis un mot caractère par "
-            "caractère et lance sa simulation. Les réponses affichées dans "
-            "les étapes suivantes proviennent de l’API locale."
-        ),
-    ),
-    Chapter(
-        4,
-        "Analyse et structure",
-        4,
-        families=("Analyse", "Structure"),
-        intro=(
-            "Cette partie observe les automates comme des graphes orientés. "
-            "Les parcours en profondeur et en largeur visitent les états; "
-            "les notions d’accessibilité et de coaccessibilité distinguent "
-            "les états atteignables des états capables de mener à une "
-            "acceptation. Les composantes fortement connexes et les cycles "
-            "aident ensuite à raisonner sur la structure et la finitude."
-        ),
-    ),
-    Chapter(
-        5,
-        "Relations entre automates",
-        4,
-        families=("Relations entre deux automates",),
-        intro=(
-            "Les relations entre langages se ramènent souvent à une "
-            "exploration du produit de deux automates. Union, intersection "
-            "et différence combinent leurs états; inclusion et équivalence "
-            "s’appuient sur les mêmes idées. Un contre-exemple est un mot "
-            "concret qui sépare deux langages, et la réponse affichée est "
-            "lue directement dans le résultat de l’API."
-        ),
-    ),
-    Chapter(
-        6,
-        "Minimisation",
-        4,
-        families=("Minimisation",),
-        intro=(
-            "La minimisation regroupe les états dont les langages résiduels "
-            "sont identiques. Les paires distinguables fournissent une "
-            "relation d’équivalence, puis les classes de Myhill-Nerode "
-            "décrivent les états du quotient minimal. Nous comparons les "
-            "classes et le nombre d’états renvoyé par les deux méthodes "
-            "présentes dans le catalogue."
-        ),
-    ),
-    Chapter(
-        7,
-        "NFA et opérations",
-        4,
-        families=("Conversions",),
-        intro=(
-            "Les automates non déterministes autorisent plusieurs choix "
-            "pour une même lettre et peuvent aussi contenir des transitions "
-            "epsilon. La fermeture epsilon calcule les états accessibles "
-            "sans consommer d’entrée; l’élimination supprime ces arcs, "
-            "tandis que la construction par sous-ensembles donne un DFA "
-            "équivalent, avec une croissance potentielle exponentielle."
-        ),
-    ),
-    Chapter(
-        8,
-        "Regex et conversions",
-        4,
-        families=("Regex",),
-        intro=(
-            "Les conversions relient expressions régulières et automates. "
-            "Thompson construit un NFA à partir de fragments; les dérivées "
-            "de Brzozowski suivent les résiduels de l’expression. Dans le "
-            "sens inverse, l’élimination d’états et le lemme d’Arden "
-            "produisent une expression équivalente. Nous montrons les "
-            "sorties calculées, sans imposer une forme textuelle inventée."
-        ),
-    ),
-    Chapter(
-        9,
-        "Grammaires et niveau 3",
-        2.5,
-        families=("Grammaires",),
-        intro=(
-            "Une grammaire régulière exprime les mêmes langages que les "
-            "automates finis. Ses productions peuvent ajouter un terminal, "
-            "continuer vers un non-terminal ou terminer par epsilon. "
-            "L’éditeur convertit les deux représentations et peut afficher "
-            "les arbres correspondant au mot fourni."
-        ),
-    ),
-    Chapter(
-        10,
-        "Qualité du projet",
-        3,
-        intro=(
-            "La qualité se vérifie par des commandes reproductibles, et "
-            "non par une promesse. Je lance les tests, les doctests, la "
-            "couverture et l’historique Git dans le terminal visible. "
-            "Ensuite, je parcours le README, le PDF de documentation, la "
-            "licence et la notice d’attribution. Les sorties de commandes "
-            "sont celles réellement produites sur cette machine."
-        ),
-    ),
-    Chapter(
-        11,
-        "Conclusion",
-        1,
-        intro=(
-            "Cette démonstration a relié l’analyse, les opérations, les "
-            "conversions et l’éditeur. Les vidéos sont séparées par chapitre "
-            "pour faciliter une reprise ciblée; ffmpeg peut les assembler. "
-            "Les résultats présentés proviennent du projet et de ses tests."
-        ),
-    ),
+_CHAPTER_TITLES = {
+    1: "Introduction",
+    2: "Architecture et code",
+    3: "Prise en main de l’éditeur",
+    4: "Analyse et structure",
+    5: "Relations entre automates",
+    6: "Minimisation",
+    7: "NFA et opérations",
+    8: "Regex et conversions",
+    9: "Grammaires et niveau 3",
+    10: "Qualité du projet",
+    11: "Conclusion",
+}
+
+
+def load_narration() -> dict[str, Any]:
+    """Load and validate the single source of spoken French text."""
+    data = json.loads(NARRATION_PATH.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{NARRATION_PATH} doit contenir un objet JSON.")
+    for required in ("ordre_operation", "etapes", "chapitres_operations", "operations"):
+        if required not in data:
+            raise ValueError(f"Champ requis absent de narration.fr.json : {required}.")
+    return data
+
+
+NARRATION = load_narration()
+CHAPTER_NUMBERS = sorted(
+    {int(number) for number in NARRATION["chapitres_operations"]}
+    | {
+        int(match.group(1))
+        for key in NARRATION["etapes"]
+        if (match := re.match(r"ch(\d{2})_", key))
+    }
 )
-
-_COMPLEXITY_BY_FAMILY = {
-    "Analyse": "O(V + E) pour les parcours; jusqu’à O(n(V + E)) pour un NFA",
-    "Structure": "O(V + E), sauf complétude en O(V|Σ| + E)",
-    "Relations entre deux automates": "O(R|Σ|) pour les produits DFA",
-    "Minimisation": "O(V|Σ| log V) pour Hopcroft; O(V²|Σ|) pour les paires",
-    "Conversions": "O(V + E) pour epsilon; O(2^V|Σ|) au pire pour déterminiser",
-    "Regex": "linéaire en taille de regex pour Thompson; exponentielle au pire pour les dérivées",
-    "Grammaires": "O(V + E) pour les conversions; proportionnelle aux arbres produits",
-    "Simulation": "O(n) pour un DFA; jusqu’à O(n(V + E)) pour un NFA",
-}
-
-_FAMILY_CHAPTER = {
-    family: chapter.number for chapter in CHAPTERS for family in chapter.families
-}
+CHAPTERS = tuple(
+    Chapter(number, _CHAPTER_TITLES.get(number, f"Chapitre {number:02d}"))
+    for number in CHAPTER_NUMBERS
+)
 
 _STYLE = """
 <style>
@@ -254,14 +128,11 @@ _STYLE = """
     width: min(990px, 61vw); overflow: hidden; background: #131c2b;
     border: 1px solid #566782; border-radius: 16px; padding: 28px;
     box-shadow: 0 16px 70px #0009; pointer-events: none; }
+  body.site-result #stage, body.site-result #chapter-title { display: none; }
   body.compact-stage #stage { height: auto; min-height: 160px; max-height: 360px;
     bottom: auto; }
-  body.editor-tour #stage { display: none; }
   #stage h2 { margin: 0 0 18px; font-size: 28px; color: #8bd5ff; }
   #stage .description { font-size: 20px; line-height: 1.45; color: #c8d3e2; }
-  #stage .result { margin-top: 20px; padding: 18px; background: #09111e;
-    border-left: 5px solid #52d3a2; border-radius: 8px; white-space: pre-wrap;
-    overflow: auto; max-height: 360px; font: 18px/1.45 Consolas, monospace; }
   #source-pane { height: calc(100% - 54px); overflow: auto; background: #0b111c;
     border-radius: 10px; padding: 22px; font: 17px/1.55 Consolas, monospace; }
   #source-pane pre { margin: 0; white-space: pre; }
@@ -281,7 +152,6 @@ _STYLE = """
   .click-wave { position: fixed; z-index: 90; width: 18px; height: 18px;
     border: 3px solid #ffe66d; border-radius: 50%; pointer-events: none;
     animation: wave .7s ease-out forwards; }
-  body.editor-tour #cursor { display: none; }
   @keyframes wave { to { transform: scale(4); opacity: 0; } }
   .file-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
     height: calc(100% - 56px); }
@@ -320,10 +190,10 @@ def word_count(text: str) -> int:
 
 
 def step_duration(narration: str, minimum_action_seconds: float) -> float:
-    """Return the minimum readable action or spoken-text duration in seconds."""
+    """Return spoken duration plus the time reserved for the visual action."""
     if minimum_action_seconds < 0:
         raise ValueError("La durée minimale d’action ne peut pas être négative.")
-    return max(minimum_action_seconds, word_count(narration) / WORDS_PER_SECOND + 1)
+    return word_count(narration) / WORDS_PER_SECOND + minimum_action_seconds
 
 
 def format_clock(seconds: float) -> str:
@@ -332,15 +202,92 @@ def format_clock(seconds: float) -> str:
     return f"{whole_seconds // 60:02d}:{whole_seconds % 60:02d}"
 
 
-def make_automaton(kind: str) -> dict[str, Any]:
-    """Return a fixed editor document used by the recorded API demonstrations."""
-    if kind == "NFA":
+def make_automaton(kind: str, chapter: int) -> dict[str, Any]:
+    """Return the dedicated chapter fixture in editor-document format."""
+    if chapter == 3:
+        return {
+            "type": "DFA",
+            "input_symbols": ["a", "b"],
+            "states": [
+                {"id": "q0", "x": 100, "y": 180},
+                {"id": "q1", "x": 360, "y": 100},
+                {"id": "q2", "x": 620, "y": 180},
+            ],
+            "initial_state": "q0",
+            "final_states": ["q2"],
+            "transitions": [
+                {"source": "q0", "target": "q1", "symbols": ["a"]},
+                {"source": "q0", "target": "q0", "symbols": ["b"]},
+                {"source": "q1", "target": "q1", "symbols": ["a"]},
+                {"source": "q1", "target": "q2", "symbols": ["b"]},
+                {"source": "q2", "target": "q1", "symbols": ["a"]},
+                {"source": "q2", "target": "q0", "symbols": ["b"]},
+            ],
+        }
+    if chapter == 4:
+        return {
+            "type": "DFA",
+            "input_symbols": ["a", "b"],
+            "states": [
+                {"id": "q0", "x": 100, "y": 180},
+                {"id": "q1", "x": 340, "y": 100},
+                {"id": "sink", "x": 580, "y": 180},
+                {"id": "away", "x": 820, "y": 100},
+            ],
+            "initial_state": "q0",
+            "final_states": ["q1"],
+            "transitions": [
+                {"source": "q0", "target": "q1", "symbols": ["a"]},
+                {"source": "q0", "target": "sink", "symbols": ["b"]},
+                {"source": "q1", "target": "q1", "symbols": ["a"]},
+                {"source": "q1", "target": "sink", "symbols": ["b"]},
+                {"source": "sink", "target": "sink", "symbols": ["a", "b"]},
+                {"source": "away", "target": "away", "symbols": ["a", "b"]},
+            ],
+        }
+    if chapter == 5:
+        return {
+            "type": "DFA",
+            "input_symbols": ["a", "b"],
+            "states": [
+                {"id": "q0", "x": 120, "y": 180},
+                {"id": "q1", "x": 380, "y": 180},
+            ],
+            "initial_state": "q0",
+            "final_states": ["q1"],
+            "transitions": [
+                {"source": "q0", "target": "q1", "symbols": ["a"]},
+                {"source": "q0", "target": "q0", "symbols": ["b"]},
+                {"source": "q1", "target": "q1", "symbols": ["a"]},
+                {"source": "q1", "target": "q0", "symbols": ["b"]},
+            ],
+        }
+    if chapter == 6:
+        return {
+            "type": "DFA",
+            "input_symbols": ["a", "b"],
+            "states": [
+                {"id": "q0", "x": 100, "y": 180},
+                {"id": "q1", "x": 340, "y": 100},
+                {"id": "q2", "x": 580, "y": 180},
+            ],
+            "initial_state": "q0",
+            "final_states": ["q1", "q2"],
+            "transitions": [
+                {"source": "q0", "target": "q1", "symbols": ["a"]},
+                {"source": "q0", "target": "q2", "symbols": ["b"]},
+                {"source": "q1", "target": "q1", "symbols": ["a", "b"]},
+                {"source": "q2", "target": "q2", "symbols": ["a", "b"]},
+            ],
+        }
+    if chapter == 7:
         return {
             "type": "NFA",
+            "input_symbols": ["a", "b"],
             "states": [
-                {"id": "n0", "x": 0, "y": 0},
-                {"id": "n1", "x": 180, "y": 0},
-                {"id": "n2", "x": 360, "y": 0},
+                {"id": "n0", "x": 100, "y": 180},
+                {"id": "n1", "x": 340, "y": 100},
+                {"id": "n2", "x": 580, "y": 180},
             ],
             "initial_state": "n0",
             "final_states": ["n2"],
@@ -350,89 +297,100 @@ def make_automaton(kind: str) -> dict[str, Any]:
                 {"source": "n1", "target": "n2", "symbols": ["b"]},
             ],
         }
-    return {
-        "type": "DFA",
-        "states": [
-            {"id": "q0", "x": 0, "y": 0},
-            {"id": "q1", "x": 180, "y": -80},
-            {"id": "q2", "x": 360, "y": 0},
-        ],
-        "initial_state": "q0",
-        "final_states": ["q2"],
-        "transitions": [
-            {"source": "q0", "target": "q1", "symbols": ["a"]},
-            {"source": "q0", "target": "q0", "symbols": ["b"]},
-            {"source": "q1", "target": "q1", "symbols": ["a"]},
-            {"source": "q1", "target": "q2", "symbols": ["b"]},
-            {"source": "q2", "target": "q1", "symbols": ["a"]},
-            {"source": "q2", "target": "q0", "symbols": ["b"]},
-        ],
-    }
+    if chapter == 8:
+        from app.services import regex_to_dfa_by_derivatives, regex_to_nfa
+        from app.editor_format import automaton_to_editor
 
-
-def other_automaton(kind: str) -> dict[str, Any]:
-    """Return a second fixed automaton with the same alphabet."""
-    if kind == "NFA":
+        automaton = (
+            regex_to_nfa("(a|b)*ab", input_symbols=frozenset({"a", "b"}))
+            if kind == "NFA"
+            else regex_to_dfa_by_derivatives(
+                "(a|b)*ab", input_symbols=frozenset({"a", "b"})
+            )
+        )
+        return automaton_to_editor(automaton)
+    if chapter == 9:
         return {
-            "type": "NFA",
+            "type": "DFA",
+            "input_symbols": ["a", "b"],
             "states": [
-                {"id": "m0", "x": 0, "y": 0},
-                {"id": "m1", "x": 180, "y": 0},
+                {"id": "q0", "x": 100, "y": 180},
+                {"id": "q1", "x": 360, "y": 180},
+                {"id": "sink", "x": 620, "y": 180},
             ],
-            "initial_state": "m0",
-            "final_states": ["m1"],
+            "initial_state": "q0",
+            "final_states": ["q1"],
             "transitions": [
-                {"source": "m0", "target": "m1", "symbols": ["a"]},
-                {"source": "m1", "target": "m1", "symbols": ["a", "b"]},
+                {"source": "q0", "target": "q0", "symbols": ["a"]},
+                {"source": "q0", "target": "q1", "symbols": ["b"]},
+                {"source": "q1", "target": "sink", "symbols": ["a", "b"]},
+                {"source": "sink", "target": "sink", "symbols": ["a", "b"]},
             ],
         }
-    return {
-        "type": "DFA",
-        "states": [
-            {"id": "r0", "x": 0, "y": 0},
-            {"id": "r1", "x": 180, "y": 0},
-        ],
-        "initial_state": "r0",
-        "final_states": ["r1"],
-        "transitions": [
-            {"source": "r0", "target": "r1", "symbols": ["a"]},
-            {"source": "r0", "target": "r0", "symbols": ["b"]},
-            {"source": "r1", "target": "r1", "symbols": ["a", "b"]},
-        ],
-    }
+    raise ValueError(f"Aucune fixture n’est définie pour le chapitre {chapter:02d}.")
 
 
-def operation_payload(spec: dict[str, Any]) -> dict[str, Any]:
-    """Build deterministic, type-correct input for one catalog operation."""
-    automaton_types = spec["automaton_types"]
-    kind = "NFA" if "NFA" in automaton_types and "DFA" not in automaton_types else "DFA"
-    automaton = make_automaton(kind)
+def other_automaton(kind: str, chapter: int) -> dict[str, Any]:
+    """Return the companion automaton for the chapter's two-machine examples."""
+    if chapter == 5:
+        return {
+            "type": "DFA",
+            "input_symbols": ["a", "b"],
+            "states": [
+                {"id": "r0", "x": 100, "y": 180},
+                {"id": "r1", "x": 360, "y": 180},
+            ],
+            "initial_state": "r0",
+            "final_states": ["r1"],
+            "transitions": [
+                {"source": "r0", "target": "r0", "symbols": ["a"]},
+                {"source": "r0", "target": "r1", "symbols": ["b"]},
+                {"source": "r1", "target": "r0", "symbols": ["a"]},
+                {"source": "r1", "target": "r1", "symbols": ["b"]},
+            ],
+        }
+    return make_automaton(kind, chapter)
+
+
+def operation_payload(spec: dict[str, Any], chapter: int) -> dict[str, Any]:
+    """Build deterministic inputs using the fixture assigned to a chapter."""
+    allowed_types = spec["automaton_types"]
+    if chapter == 7:
+        kind = "NFA"
+    elif chapter == 8 and spec["key"] == "nfa_to_dfa":
+        kind = "NFA"
+    else:
+        kind = "DFA" if "DFA" in allowed_types else allowed_types[0]
+    automaton = make_automaton(kind, chapter)
     parameters: dict[str, Any] = {}
     argument = spec["argument_type"]
+    state_ids = [state["id"] for state in automaton["states"]]
     if argument in {"optional_state", "state"}:
-        parameters["state"] = "n0" if kind == "NFA" else "q0"
+        parameters["state"] = state_ids[0]
     elif argument == "state_pair":
-        parameters.update(first_state="q0", second_state="q2")
+        parameters.update(first_state=state_ids[0], second_state=state_ids[-1])
     elif argument == "states":
-        parameters["states"] = [state["id"] for state in automaton["states"]]
+        parameters["states"] = state_ids
     elif argument == "trap_state":
-        parameters["trap_state"] = "sink"
-    elif argument == "word":
-        parameters["word"] = "ab"
+        parameters["trap_state"] = "new_sink"
+    elif argument in {"word", "grammar_word"}:
+        parameters["word"] = "ab" if chapter != 9 else "aab"
     elif argument == "product":
         parameters["predicate"] = "intersection"
     elif argument == "regex":
-        parameters.update(regex="a*b", input_symbols=["a", "b"])
+        parameters.update(regex="(a|b)*ab", input_symbols=["a", "b"])
     elif argument == "grammar":
         parameters["grammar"] = "S -> aS | b"
-    elif argument == "grammar_word":
-        parameters["word"] = "aab"
-    other = other_automaton(kind) if argument in {"other", "product"} else None
+    second = (
+        other_automaton(kind, chapter)
+        if argument in {"other", "product"}
+        else None
+    )
     return {
         "operation": spec["key"],
         "automaton": automaton,
         "parameters": parameters,
-        **({"other": other} if other is not None else {}),
+        **({"other": second} if second is not None else {}),
     }
 
 
@@ -448,362 +406,408 @@ def request_json(page: Page, url: str, payload: dict[str, Any] | None = None) ->
     return response.json()
 
 
-def catalog_operations(page: Page, base_url: str) -> list[dict[str, Any]]:
-    """Read the real operation catalog from the running editor API."""
-    catalog = request_json(page, f"{base_url}/api/catalog")
-    operations = [
-        {"family": family["name"], **operation}
-        for family in catalog["families"]
-        for operation in family["operations"]
-    ]
+def catalog_operations(page: Page | None = None, base_url: str = "") -> list[dict[str, Any]]:
+    """Read the actual API catalog or its service definitions without a browser."""
+    if page is None:
+        from app.services import OPERATION_CATALOG
+
+        operations = [
+            {
+                "family": spec.family,
+                "key": spec.key,
+                "label": spec.label,
+                "explanation": spec.explanation,
+                "argument_type": spec.argument,
+                "automaton_types": [
+                    automaton_type.__name__.removeprefix("Extended")
+                    for automaton_type in spec.automaton_types
+                ],
+                "method": spec.method,
+                "executor": spec.executor,
+            }
+            for spec in OPERATION_CATALOG
+        ]
+    else:
+        catalog = request_json(page, f"{base_url}/api/catalog")
+        operations = [
+            {"family": family["name"], **operation}
+            for family in catalog["families"]
+            for operation in family["operations"]
+        ]
+        from app.services import OPERATION_CATALOG
+
+        service_specs = {spec.key: spec for spec in OPERATION_CATALOG}
+        for operation in operations:
+            service_spec = service_specs[operation["key"]]
+            operation["method"] = service_spec.method
+            operation["executor"] = service_spec.executor
     if len(operations) != len({operation["key"] for operation in operations}):
         raise RuntimeError("Le catalogue contient des identifiants dupliqués.")
     return operations
 
 
-def documentation_operation_data() -> dict[str, dict[str, str]]:
-    """Extract principle, complexity, and limit text from the project docs."""
-    source = (ROOT / "docs" / "documentation.md").read_text(encoding="utf-8")
-    sections = re.findall(
-        r"^###\s+([^\n]+)\n(.*?)(?=^###\s|^#\s|\Z)",
-        source,
-        flags=re.MULTILINE | re.DOTALL,
-    )
-    found: dict[str, dict[str, str]] = {}
-    for heading, contents in sections:
-        keys = re.findall(r"`([a-z][a-z0-9_]*)`", heading)
-        fields: dict[str, str] = {}
-        for field_name in ("Principe", "Complexité", "Limite"):
-            match = re.search(
-                rf"\*\*{field_name}\.\*\*\s*(.*?)(?=\n\*\*[A-ZÀ-Ü][^*]*\.\*\*|\Z)",
-                contents,
-                flags=re.DOTALL,
-            )
-            if match:
-                fields[field_name.lower()] = re.sub(r"\s+", " ", match.group(1).strip())
-        for key in keys:
-            found[key] = fields
-    return found
-
-
-def result_comment(operation: dict[str, Any], result: dict[str, Any]) -> str:
-    """Describe the exact API value, including concrete counterexamples."""
-    value = result.get("value")
-    if operation["key"] == "counterexample":
-        if value is None:
-            return "les langages sont équivalents, aucun contre-exemple n’est renvoyé"
-        word = (
-            value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-        )
-        return f"le contre-exemple réellement renvoyé est « {word} »"
-    if value is True:
-        return "la réponse observée est vraie"
-    if value is False:
-        return "la réponse observée est fausse"
+def result_value(result: dict[str, Any], operation_key: str) -> str:
+    """Format the actual API value as requested by the narration placeholders."""
     if result.get("automaton") is not None:
-        automaton = result["automaton"]
-        return f"{automaton['type']} réel de {len(automaton['states'])} états"
+        return f"un automate de {len(result['automaton']['states'])} états"
+    value = result.get("value")
+    if isinstance(value, bool):
+        return "oui" if value else "non"
     if isinstance(value, list):
-        if operation["key"] == "strongly_connected_components":
-            return (
-                "la réponse contient une composante"
-                if len(value) == 1
-                else f"la réponse contient {len(value)} composantes"
-            )
-        category = "valeur" if len(value) == 1 else "valeurs"
-        return f"la réponse contient {len(value)} {category}"
+        return json.dumps(value, ensure_ascii=False)
     if isinstance(value, str):
-        return f"la chaîne réellement renvoyée est « {value} »"
-    if result.get("text"):
-        text = re.sub(r"\s+", " ", result["text"]).strip()
-        return f"le texte réellement renvoyé est « {text} »"
-    return f"la valeur réellement renvoyée est {json.dumps(value, ensure_ascii=False)}"
-
-
-def operation_narration(
-    operation: dict[str, Any],
-    result: dict[str, Any],
-    doc_data: dict[str, dict[str, str]],
-) -> str:
-    """Create a 3–5 sentence explanation with the observed API outcome."""
-    details = doc_data.get(operation["key"], {})
-    principle = operation["explanation"].rstrip(". ")
-    complexity_text = details.get(
-        "complexité", _COMPLEXITY_BY_FAMILY[operation["family"]]
-    )
-    expressions = re.findall(r"O\((?:[^()]|\([^()]*\))*\)", complexity_text)
-    complexity = (
-        expressions[0]
-        if expressions
-        else _COMPLEXITY_BY_FAMILY[operation["family"]].split(";")[0]
-    )
-    comment = result_comment(operation, result)
-    fields = (
-        f"{principle}.",
-        f"Complexité : {complexity}.",
-        f"Valeur API réelle : {comment}.",
-    )
-    return " ".join(fields)
-
-
-def syntax_highlight(source: str, filename: str) -> str:
-    """Render a local source file with Pygments when available."""
-    try:
-        from pygments import highlight
-        from pygments.formatters import HtmlFormatter
-        from pygments.lexers import get_lexer_for_filename
-    except ImportError as error:
+        return value or "ε"
+    if value is None:
+        if operation_key == "counterexample":
+            return "aucun contre-exemple"
+        if operation_key == "to_regular_grammar":
+            return result.get("text", "")
         raise RuntimeError(
-            "Pygments est requis pour surligner le code; installez l’extra recording."
-        ) from error
-    lexer = get_lexer_for_filename(filename)
-    formatter = HtmlFormatter(nowrap=False, noclasses=True, style="monokai")
-    return highlight(source, lexer, formatter)
+            f"L’API n’a pas produit de valeur exploitable pour {operation_key}."
+        )
+    raise RuntimeError(f"Type de résultat API non pris en charge : {type(value).__name__}.")
 
 
-def source_step(path: Path, heading: str, narration: str) -> Step:
-    """Load a real source file into a slowly scrollable code view."""
-    relative = path.relative_to(ROOT).as_posix()
-    highlighted = syntax_highlight(path.read_text(encoding="utf-8"), path.name)
-    visual = (
-        f"<h2>{html.escape(heading)}</h2>"
-        f'<div class="description">{html.escape(relative)}</div>'
-        f'<div id="source-pane"><pre>{highlighted}</pre></div>'
+def resolve_narration(
+    text: str,
+    operation: dict[str, Any] | None = None,
+    payload: dict[str, Any] | None = None,
+    result: dict[str, Any] | None = None,
+    runtime_values: dict[str, str] | None = None,
+) -> str:
+    """Resolve every narration placeholder from API values or measured output."""
+    values = dict(runtime_values or {})
+    if operation is not None and payload is not None and result is not None:
+        values.update(
+            resultat=result_value(result, operation["key"]),
+            avant=str(len(payload["automaton"]["states"])),
+            apres=str(
+                len(result["automaton"]["states"])
+                if result.get("automaton") is not None
+                else len(payload["automaton"]["states"])
+            ),
+            mot=str(payload.get("parameters", {}).get("word", "ab") or "ε"),
+            etat=str(
+                payload.get("parameters", {}).get("state")
+                or payload.get("parameters", {}).get("first_state")
+                or payload["automaton"]["initial_state"]
+            ),
+        )
+    placeholder_names = {
+        field_name for _, field_name, _, _ in Formatter().parse(text) if field_name
+    }
+    missing = sorted(placeholder_names - values.keys())
+    if missing:
+        raise RuntimeError(
+            "Placeholders de narration non résolus: "
+            + ", ".join("{" + name + "}" for name in missing)
+        )
+    try:
+        return text.format_map(values)
+    except (KeyError, ValueError) as error:
+        raise RuntimeError(f"Impossible de résoudre la narration « {text} »: {error}") from error
+
+
+def complexity_docstring(operation: dict[str, Any]) -> str:
+    """Read the Complexity section from the method or function docstring."""
+    from app import services
+    from app.services import OPERATION_CATALOG
+
+    spec = next(item for item in OPERATION_CATALOG if item.key == operation["key"])
+    target: Any = None
+    if spec.method:
+        target = getattr(spec.automaton_types[0], spec.method, None)
+    elif spec.executor == "from_regex":
+        from automata_extensions import ExtendedNFA
+
+        target = ExtendedNFA.from_regex
+    elif spec.executor == "from_regular_grammar":
+        from automata_extensions import ExtendedNFA
+
+        target = ExtendedNFA.from_regular_grammar
+    elif spec.executor == "derivation_trees":
+        from automata_extensions.fa.mixins.grammaire import RegularGrammar
+
+        target = RegularGrammar.derivation_trees
+    elif spec.executor:
+        target = getattr(services, spec.executor, None)
+    doc = inspect.getdoc(target) if target is not None else None
+    if not doc:
+        return "docstring ou section Complexity absente"
+    match = re.search(
+        r"(?ms)^Complexity\s*\n[-]+\s*\n(.*?)(?=^[A-Z][A-Za-z ]*\s*\n[-]+\s*$|\Z)",
+        doc,
     )
+    return re.sub(r"\s+", " ", match.group(1)).strip() if match else "section Complexity absente"
 
-    def scroll_slowly(page: Page, _base_url: str) -> None:
-        pane = page.locator("#source-pane")
-        height = pane.evaluate("(element) => element.scrollHeight")
-        viewport = pane.evaluate("(element) => element.clientHeight")
-        maximum = max(0, height - viewport)
-        for fraction in (0.25, 0.5, 0.75, 1.0, 0.45, 0.0):
-            pane.evaluate(
-                "(element, top) => element.scrollTo({top, behavior: 'smooth'})",
-                maximum * fraction,
+
+def verify_catalog(operations: list[dict[str, Any]]) -> dict[str, int]:
+    """Require every site operation to occur exactly once in the JSON chapters."""
+    catalog_keys = [operation["key"] for operation in operations]
+    chapter_keys = [
+        key
+        for chapter_operations in NARRATION["chapitres_operations"].values()
+        for key in chapter_operations
+    ]
+    missing_entries = sorted(set(catalog_keys) - set(NARRATION["operations"]))
+    missing_chapters = sorted(set(catalog_keys) - set(chapter_keys))
+    duplicate_chapters = sorted(
+        key for key in set(chapter_keys) if chapter_keys.count(key) > 1
+    )
+    unknown_entries = sorted(set(NARRATION["operations"]) - set(catalog_keys))
+    if missing_entries or missing_chapters or duplicate_chapters or unknown_entries:
+        raise RuntimeError(
+            "Catalogue narration incohérent : "
+            f"entrées manquantes={missing_entries}, chapitres manquants={missing_chapters}, "
+            f"doublons={duplicate_chapters}, clés inconnues={unknown_entries}."
+        )
+    required_order = ["idee", "commentaire", "complexite"]
+    for key in catalog_keys:
+        entry = NARRATION["operations"][key]
+        missing_fields = [field for field in required_order if field not in entry]
+        if missing_fields:
+            raise RuntimeError(
+                f"Entrée narration « {key} » sans les champs {missing_fields}."
             )
-            page.wait_for_timeout(350)
+        unknown_placeholders = {
+            field_name
+            for value in entry.values()
+            if isinstance(value, str)
+            for _, field_name, _, _ in Formatter().parse(value)
+            if field_name and "{" + field_name + "}" not in NARRATION["placeholders"]
+        }
+        if unknown_placeholders:
+            raise RuntimeError(
+                f"Placeholders inconnus pour « {key} » : "
+                + ", ".join(sorted(unknown_placeholders))
+            )
+    declared_placeholders = set(NARRATION["placeholders"])
+    for key, text in NARRATION["etapes"].items():
+        unknown_placeholders = {
+            "{" + field_name + "}"
+            for _, field_name, _, _ in Formatter().parse(text)
+            if field_name and "{" + field_name + "}" not in declared_placeholders
+        }
+        if unknown_placeholders:
+            raise RuntimeError(
+                f"Placeholders inconnus pour l’étape « {key} » : "
+                + ", ".join(sorted(unknown_placeholders))
+            )
+    return {
+        key: int(chapter)
+        for chapter, keys in NARRATION["chapitres_operations"].items()
+        for key in keys
+    }
 
-    return Step(heading, narration, visual, 5, scroll_slowly)
+
+def editor_text(result: dict[str, Any], operation_key: str) -> str:
+    """Return the human-readable text used by the site's own result panel."""
+    value = result.get("value")
+    if isinstance(value, bool):
+        if operation_key == "accepts":
+            return "Le mot est accepté." if value else "Le mot est refusé."
+        return "Oui." if value else "Non."
+    return result.get("text", "")
 
 
-def result_step(
+def install_editor_document(
+    editor: Any, document: dict[str, Any]
+) -> tuple[int, str]:
+    """Open an editor fixture through the site's real document import control."""
+    tabs = editor.locator("#tabs button")
+    previous_count = tabs.count()
+    tabs.nth(previous_count - 1).click()
+    name = f"chapter-{previous_count}.json"
+    editor.locator("#open-file").set_input_files(
+        {
+            "name": name,
+            "mimeType": "application/json",
+            "buffer": json.dumps(document, ensure_ascii=False).encode("utf-8"),
+        }
+    )
+    tabs.nth(previous_count).wait_for(state="visible")
+    return previous_count, name
+
+
+def run_site_operation(
+    page: Page,
     operation: dict[str, Any],
-    narration: str,
-    result: dict[str, Any],
     payload: dict[str, Any],
-) -> Step:
-    """Present a real catalog response from the application API."""
-    data = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True)
-    visual = (
-        f"<h2>{html.escape(operation['label'])}</h2>"
-        f'<div class="description">{html.escape(operation["explanation"])}</div>'
-        f'<pre class="result">{html.escape(data)}</pre>'
+    expected: dict[str, Any],
+    preserve_editor: bool = False,
+) -> None:
+    """Execute an operation through the editor and display its own result panel."""
+    if not preserve_editor:
+        page.locator("#editor").evaluate("(frame) => { frame.src = frame.src; }")
+        page.frame_locator("#editor").locator("#help-card").wait_for(state="attached")
+    editor = page.frame_locator("#editor")
+    second_name = ""
+    if not preserve_editor:
+        first_tab, _ = install_editor_document(editor, payload["automaton"])
+        if "other" in payload:
+            _second_tab, second_name = install_editor_document(editor, payload["other"])
+            second_name = second_name.removesuffix(".json")
+            editor.locator("#tabs button").nth(first_tab).click()
+    editor.locator("#all-operations-button").click()
+    editor.locator("#command-search").fill(operation["key"])
+    choice = editor.locator(
+        f'.operation-option[data-operation-key="{operation["key"]}"]'
     )
+    choice.wait_for(state="visible")
+    choice.click()
+    parameters = payload.get("parameters", {})
+    argument = operation["argument_type"]
+    fields = {
+        "word": "argument-word",
+        "grammar_word": "argument-word",
+        "trap_state": "argument-trap-state",
+        "regex": "argument-regex",
+        "grammar": "argument-grammar",
+    }
+    for key, element_id in fields.items():
+        if key in parameters:
+            editor.locator(f"#{element_id}").fill(str(parameters[key]))
+    if argument in {"optional_state", "state"}:
+        editor.locator("#argument-state").select_option(str(parameters["state"]))
+    elif argument == "state_pair":
+        editor.locator("#argument-first-state").select_option(
+            str(parameters["first_state"])
+        )
+        editor.locator("#argument-second-state").select_option(
+            str(parameters["second_state"])
+        )
+    elif argument == "states":
+        editor.locator("#argument-states").select_option(parameters["states"])
+    elif argument in {"other", "product"}:
+        editor.locator("#argument-other").select_option(label=second_name)
+        if argument == "product":
+            editor.locator("#argument-predicate").select_option(
+                parameters["predicate"]
+            )
+    elif argument == "regex":
+        editor.locator("#argument-alphabet").fill(
+            ", ".join(parameters["input_symbols"])
+        )
+    editor.locator("#operation-run").click()
+    editor.locator("#operation-result").wait_for(state="visible", timeout=15_000)
+    error = editor.locator("#operation-error")
+    if not error.is_hidden():
+        raise RuntimeError(
+            f"Opération {operation['key']} dans l’éditeur: {error.inner_text()}"
+        )
+    observed = editor.locator("#operation-text").inner_text()
+    expected_text = editor_text(expected, operation["key"])
+    if observed != expected_text:
+        raise RuntimeError(
+            f"Résultat UI différent de l’API pour {operation['key']}: "
+            f"{observed!r} != {expected_text!r}."
+        )
+    for image_id in ("operation-before-image", "operation-result-image"):
+        image = editor.locator(f"#{image_id}")
+        image.wait_for(state="visible")
+        if not image.get_attribute("src"):
+            raise RuntimeError(f"L’image {image_id} du résultat est vide.")
 
-    def replay_and_compare(page: Page, base_url: str) -> None:
-        actual = request_json(page, f"{base_url}/api/execute", payload)
-        for field_name in ("text", "value", "automaton", "highlighted_states"):
-            if actual.get(field_name) != result.get(field_name):
-                raise RuntimeError(
-                    f"Résultat non reproductible pour {operation['key']} "
-                    f"(champ {field_name})."
+
+def operation_steps(
+    operation: dict[str, Any],
+    chapter: int,
+    page: Page | None,
+    base_url: str,
+) -> list[Step]:
+    """Create one operation's steps in the JSON-defined order."""
+    entry = NARRATION["operations"][operation["key"]]
+    payload = operation_payload(operation, chapter)
+    if page is None:
+        from app.server import execute as execute_api
+
+        result = execute_api(payload)
+    else:
+        result = request_json(page, f"{base_url}/api/execute", payload)
+    output: list[Step] = []
+    for field in NARRATION["ordre_operation"]:
+        if field == "demonstration":
+            action = (
+                None
+                if page is None
+                else lambda current_page, _url, op=operation, body=payload, expected=result, keep=chapter == 3: run_site_operation(
+                    current_page, op, body, expected, preserve_editor=keep
                 )
-
-    return Step(operation["label"], narration, visual, 3, replay_and_compare)
-
-
-def text_step(title: str, narration: str, minimum_action: float = 2) -> Step:
-    """Create a fully narrated chapter-card step."""
-    visual = (
-        f"<h2>{html.escape(title)}</h2>"
-        '<div class="description">Présentation et explication en français</div>'
-    )
-    return Step(title, narration, visual, minimum_action)
+            )
+            output.append(
+                Step(
+                    f"{operation['key']} — demonstration",
+                    "",
+                    "",
+                    4,
+                    action,
+                )
+            )
+            continue
+        if field not in entry:
+            continue
+        narration = (
+            entry[field]
+            if result is None
+            else resolve_narration(entry[field], operation, payload, result)
+        )
+        output.append(
+            Step(
+                f"{operation['key']} — {field}",
+                narration,
+                (
+                    f"<h2>{html.escape(operation['label'])}</h2>"
+                    if field == "idee"
+                    else ""
+                ),
+                1,
+            )
+        )
+    return output
 
 
 def chapters_for_catalog(
     operations: list[dict[str, Any]],
     base_url: str,
-    page: Page,
-    doc_data: dict[str, dict[str, str]],
+    docs_url: str,
+    page: Page | None,
 ) -> dict[int, list[Step]]:
-    """Execute every catalog operation once and capture its true result."""
+    """Build chapter plans from the JSON steps and catalog operation lists."""
+    chapter_by_operation = verify_catalog(operations)
     output = {chapter.number: [] for chapter in CHAPTERS}
-    for operation in operations:
-        chapter_number = _FAMILY_CHAPTER.get(operation["family"])
-        if chapter_number is None:
-            raise RuntimeError(
-                f"Aucun chapitre n’est défini pour {operation['family']}."
-            )
-        payload = operation_payload(operation)
-        result = request_json(page, f"{base_url}/api/execute", payload)
-        narration = operation_narration(operation, result, doc_data)
-        output[chapter_number].append(
-            result_step(operation, narration, result, payload)
-        )
-    if sum(map(len, output.values())) != len(operations):
-        raise RuntimeError("Certaines opérations du catalogue n’ont pas été traitées.")
-    return output
-
-
-def chapter_theory(chapter: Chapter, available: list[Step]) -> list[Step]:
-    """Return extra narrated discussion grounded in catalog results and docs."""
-    operations = [step for step in available]
-    if not operations:
-        return []
-    names = ", ".join(step.title for step in operations[:5])
-    if len(operations) > 5:
-        names += f", et {len(operations) - 5} autre(s)"
-    first = operations[0].narration
-    complexity_match = re.search(r"Complexité(?: :)? ([^.]+)", first)
-    complexity = complexity_match.group(1) if complexity_match else ""
-    if complexity:
-        comparison = (
-            f"Pour l’opération « {operations[0].title} », la complexité "
-            f"documentée est {complexity}."
-        )
-        ending = (
-            "Les exemples restent de petite taille pour que le mécanisme et "
-            "les sorties soient lisibles."
-        )
-    elif chapter.number == 10:
-        comparison = (
-            "La durée de ces commandes dépend de la machine et de la suite "
-            "de tests exécutée."
-        )
-        ending = (
-            "Les sorties sont celles de cette exécution; leur durée réelle "
-            "sera intégrée au minutage."
-        )
-    else:
-        comparison = (
-            "Les complexités varient selon le type d’automate et la "
-            "représentation choisie."
-        )
-        ending = (
-            "Les exemples restent de petite taille pour que le mécanisme et "
-            "les sorties soient lisibles."
-        )
-    return [
-        text_step(
-            "Comparer les méthodes",
-            (
-                f"Dans ce chapitre, les opérations présentées sont {names}. "
-                f"{comparison} {ending}"
-            ),
-        ),
-        text_step(
-            "Lire les résultats",
-            (
-                "Chaque résultat vient d’un appel au service local, et le "
-                "panneau montre sa réponse JSON réelle. Les structures "
-                "retournées peuvent servir d’entrée à une autre opération, "
-                "sans modifier l’automate de départ. Le commentaire associé "
-                "se limite à ce que cette réponse permet d’affirmer."
-            ),
-        ),
-        text_step(
-            "Cas limites et interprétation",
-            (
-                "Un résultat sur un exemple fixe illustre le comportement, "
-                "mais ne remplace pas les tests de langages ou l’oracle "
-                "utilisé par le projet. Les alphabets, les états inaccessibles "
-                "et les états puits peuvent changer la structure observée. "
-                "Les méthodes correspondantes sont distinguées dans les "
-                "limites et les complexités documentées."
-            ),
-        ),
-    ]
-
-
-def intro_conclusion_steps() -> dict[int, list[Step]]:
-    """Build introduction and conclusion narration from chapter descriptions."""
-    steps: dict[int, list[Step]] = {chapter.number: [] for chapter in CHAPTERS}
+    catalog_by_key = {operation["key"]: operation for operation in operations}
     for chapter in CHAPTERS:
-        steps[chapter.number].append(
-            text_step(chapter.title, chapter.intro, minimum_action=3)
+        special_keys = [
+            key
+            for key in NARRATION["etapes"]
+            if key.startswith(f"ch{chapter.number:02d}_")
+        ]
+        operation_keys = NARRATION["chapitres_operations"].get(
+            f"{chapter.number:02d}", []
         )
-    return steps
-
-
-def add_editor_tour(page: Page, base_url: str) -> None:
-    """Demonstrate the actual editor example, typing, simulation, and palette."""
-    editor = page.frame_locator("#editor")
-    editor.locator("body").evaluate(
-        """body => {
-          if (document.querySelector('#demo-cursor')) return;
-          const style = document.createElement('style');
-          style.textContent = `
-            * { cursor: none !important; }
-            #demo-cursor { position: fixed; z-index: 2147483647;
-              pointer-events: none; color: #ffe66d; font: bold 27px/22px Arial;
-              text-shadow: 1px 2px 3px #000; }
-            .demo-click-wave { position: fixed; z-index: 2147483646;
-              width: 18px; height: 18px; border: 3px solid #ffe66d;
-              border-radius: 50%; pointer-events: none;
-              animation: demo-wave .7s ease-out forwards; }
-            @keyframes demo-wave { to { transform: scale(4); opacity: 0; } }
-          `;
-          document.head.append(style);
-          const cursor = document.createElement('span');
-          cursor.id = 'demo-cursor';
-          cursor.textContent = '➤';
-          body.append(cursor);
-          addEventListener('mousemove', event => {
-            cursor.style.left = `${event.clientX}px`;
-            cursor.style.top = `${event.clientY}px`;
-          });
-          addEventListener('click', event => {
-            const wave = document.createElement('span');
-            wave.className = 'demo-click-wave';
-            wave.style.left = `${event.clientX - 9}px`;
-            wave.style.top = `${event.clientY - 9}px`;
-            body.append(wave);
-            setTimeout(() => wave.remove(), 750);
-          });
-        }"""
-    )
-    help_close = editor.locator("#help-close")
-    if help_close.is_visible():
-        help_close.click()
-    editor.locator("#examples-button").click()
-    example = editor.locator(".example-item").filter(
-        has_text="DFA — finit par ab"
-    )
-    example.wait_for(state="visible")
-    example.click()
-    word = editor.locator("#word-input")
-    word.click()
-    word.press_sequentially("ab", delay=180)
-    editor.locator("#run-button").click()
-    expect(editor.locator("#run-status")).to_have_text("Accepté", timeout=10_000)
-    editor.locator("#all-operations-button").click()
-    editor.locator("#command-search").fill("Minimiser")
-    choice = editor.locator('.operation-option[data-operation-key="minimize"]')
-    choice.wait_for(state="visible")
-    choice.click()
-    editor.locator("#operation-run").click()
-    editor.locator("#operation-result").wait_for(state="visible")
-    error = editor.locator("#operation-error")
-    if error.is_visible():
-        raise RuntimeError(f"Minimisation dans l’éditeur: {error.inner_text()}")
-    editor.locator("#operation-text").wait_for(state="visible")
-
-
-def editor_tour_steps() -> list[Step]:
-    narration = (
-        "Je charge le DFA « finit par ab » depuis les exemples, puis je saisis "
-        "ab avec une frappe progressive. La simulation affiche Accepté; "
-        "c’est le statut que l’éditeur vient réellement de produire. "
-        "J’ouvre ensuite la palette, recherche Minimiser et affiche le "
-        "résultat calculé par l’interface."
-    )
-    visual = (
-        "<h2>Parcours réel de l’interface</h2>"
-        '<div class="description">Sélection d’un exemple, saisie de « ab », '
-        "simulation et ouverture de la commande Minimiser.</div>"
-    )
-    return [Step("Simulation et palette", narration, visual, 10, add_editor_tour)]
+        palette_step = "ch03_palette"
+        for key in special_keys:
+            if chapter.number == 3 and key == palette_step:
+                continue
+            output[chapter.number].append(
+                special_step(key, NARRATION["etapes"][key], page, docs_url)
+            )
+        for key in operation_keys:
+            if chapter_by_operation[key] != chapter.number:
+                raise RuntimeError(f"Chapitre incohérent pour l’opération {key}.")
+            output[chapter.number].extend(
+                operation_steps(catalog_by_key[key], chapter.number, page, base_url)
+            )
+        if chapter.number == 3 and palette_step in NARRATION["etapes"]:
+            output[chapter.number].append(
+                special_step(
+                    palette_step,
+                    NARRATION["etapes"][palette_step],
+                    page,
+                    docs_url,
+                )
+            )
+    return output
 
 
 def run_terminal_command(page: Page, command: str, label: str) -> str:
@@ -855,96 +859,216 @@ def run_terminal_command(page: Page, command: str, label: str) -> str:
     return output
 
 
-def quality_steps(docs_url: str, pdf_path: Path) -> list[Step]:
-    """Run test, doctest, coverage, and git commands in the visible terminal."""
-    terminal_visual = (
-        '<h2>Terminal — commandes réellement exécutées</h2><div id="terminal"></div>'
-    )
-    commands = (
-        ("python -m pytest", [sys.executable, "-m", "pytest"]),
-        (
-            "python -m pytest --doctest-modules",
-            [sys.executable, "-m", "pytest", "--doctest-modules"],
-        ),
-        (
-            "python -m pytest --cov=automata_extensions --cov=app --cov-report=term-missing",
-            [
-                sys.executable,
-                "-m",
-                "pytest",
-                "--cov=automata_extensions",
-                "--cov=app",
-                "--cov-report=term-missing",
-            ],
-        ),
-        ("git log --oneline", ["git", "--no-pager", "log", "--oneline"]),
-    )
-    output: list[Step] = []
-    for label, command in commands:
-
-        def action(
-            current_page: Page,
-            _base_url: str,
-            actual_command: list[str] = command,
-            display_label: str = label,
-        ) -> None:
-            run_terminal_command(
-                current_page, subprocess.list2cmdline(actual_command), display_label
-            )
-
-        output.append(
-            Step(
-                label,
-                (
-                    f"J’exécute {label}. La sortie reste visible dans le terminal "
-                    f"et son code de retour est contrôlé; une commande en échec "
-                    f"interrompt l’enregistrement au lieu d’afficher un succès."
-                ),
-                terminal_visual,
-                5,
-                action,
-            )
+def special_visual(key: str, docs_url: str) -> str:
+    """Display a special step's real project file or terminal, when applicable."""
+    source_files = {
+        "ch02_extendedfa": ROOT / "automata_extensions" / "fa" / "base.py",
+        "ch02_mixin": ROOT
+        / "automata_extensions"
+        / "fa"
+        / "mixins"
+        / "analyse.py",
+        "ch02_immuable": ROOT / "automata_extensions" / "fa" / "dfa.py",
+    }
+    if key in source_files:
+        path = source_files[key]
+        source = path.read_text(encoding="utf-8")
+        return (
+            f"<h2>{html.escape(path.name)}</h2>"
+            f'<div class="description">{html.escape(path.relative_to(ROOT).as_posix())}</div>'
+            f'<div id="source-pane"><pre>{html.escape(source)}</pre></div>'
         )
-    for name, path in (
-        ("README", ROOT / "README.md"),
-        ("Documentation PDF", pdf_path),
-        ("LICENSE", ROOT / "LICENSE"),
-        ("NOTICE", ROOT / "NOTICE"),
-    ):
-        content = (
-            path.read_text(encoding="utf-8", errors="replace")
-            if path.suffix != ".pdf"
-            else ""
-        )
-        if path.suffix == ".pdf":
-            encoded_path = f"{docs_url}/docs/documentation.pdf"
-            body = (
-                f'<h2>{name}</h2><div class="description">'
-                f"{path.stat().st_size:,} octets — PDF généré depuis "
-                f"<code>docs/documentation.md</code>.</div>"
-                f'<iframe title="PDF documentation" src="{encoded_path}"></iframe>'
+    file_paths = {
+        "ch10_readme": ROOT / "README.md",
+        "ch10_licence": ROOT / "LICENSE",
+        "ch10_notice": ROOT / "NOTICE",
+    }
+    if key in file_paths:
+        path = file_paths[key]
+        if key == "ch10_licence":
+            notice = (ROOT / "NOTICE").read_text(
+                encoding="utf-8", errors="replace"
+            )
+            content = (
+                path.read_text(encoding="utf-8", errors="replace")
+                + "\n\n--- NOTICE ---\n"
+                + notice
             )
         else:
-            body = (
-                "<h2>README, licence et attribution</h2>"
-                '<div class="file-grid">'
-                f'<section class="file-panel"><h3>{html.escape(name)}</h3>'
-                f"<pre>{html.escape(content[:6000])}</pre></section>"
-                "</div>"
-            )
-        output.append(
-            Step(
-                f"Document : {name}",
-                (
-                    f"Je montre le fichier réel {name} depuis le dépôt. "
-                    f"Cette étape permet de vérifier le contenu livré, "
-                    f"pas une capture préparée à l’avance."
-                ),
-                body,
-                8,
-            )
+            content = path.read_text(encoding="utf-8", errors="replace")
+        return (
+            f"<h2>{html.escape(path.name)}</h2>"
+            f'<div id="source-pane"><pre>{html.escape(content[:6000])}</pre></div>'
         )
-    return output
+    if key.startswith("ch10_") and key in {
+        "ch10_pytest",
+        "ch10_doctests",
+        "ch10_couverture",
+        "ch10_git",
+    }:
+        return '<h2>Terminal</h2><div id="terminal"></div>'
+    if key == "ch10_pdf":
+        return (
+            '<h2>Documentation PDF</h2><iframe title="Documentation PDF" '
+            f'src="{html.escape(docs_url)}/docs/documentation.pdf"></iframe>'
+        )
+    return f"<h2>{html.escape(key)}</h2>"
+
+
+def special_action(
+    key: str, page: Page, base_url: str
+) -> dict[str, str] | None:
+    """Run the visible interaction assigned to a JSON special-step key."""
+    editor = page.frame_locator("#editor")
+    if key == "ch03_dessin_etats":
+        help_close = editor.locator("#help-close")
+        if help_close.is_visible():
+            help_close.click()
+        canvas = editor.locator("#cy")
+        editor.locator("#tool-state").click()
+        points = {"q0": (330, 330), "q1": (690, 230), "q2": (1050, 330)}
+        for _state, point in points.items():
+            canvas.click(position={"x": point[0], "y": point[1]})
+        return None
+    if key == "ch03_dessin_initial_final":
+        editor.locator("#tool-select").click()
+        canvas = editor.locator("#cy")
+        canvas.dblclick(position={"x": 1050, "y": 330})
+        editor.locator("#state-dialog").wait_for(state="visible")
+        editor.locator("#state-initial").uncheck()
+        editor.locator("#state-final").check()
+        editor.locator('#state-form button[type="submit"]').click()
+        return None
+    if key in {"ch03_dessin_fleches", "ch03_dessin_boucles"}:
+        canvas = editor.locator("#cy")
+        points = {"q0": (330, 330), "q1": (690, 230), "q2": (1050, 330)}
+        edges = (
+            (
+                ("q0", "q1", "a"),
+                ("q1", "q2", "b"),
+                ("q2", "q1", "a"),
+                ("q2", "q0", "b"),
+            )
+            if key == "ch03_dessin_fleches"
+            else (("q0", "q0", "b"), ("q1", "q1", "a"))
+        )
+        editor.locator("#tool-transition").click()
+        for source, target, symbol in edges:
+            canvas.click(position={"x": points[source][0], "y": points[source][1]})
+            canvas.click(position={"x": points[target][0], "y": points[target][1]})
+            editor.locator("#transition-dialog").wait_for(state="visible")
+            editor.locator("#transition-labels").fill(symbol)
+            editor.locator('#transition-form button[type="submit"]').click()
+        return None
+    if key == "ch03_validation":
+        status = editor.locator("#validation-text").inner_text().lower()
+        if not any(word in status for word in ("valide", "complet")):
+            raise RuntimeError(f"Validation de l’automate dessinée en échec : {status}.")
+        return None
+    if key == "ch03_test_acceptes":
+        for word in ("ab", "bab", "aab", "abab"):
+            editor.locator("#word-input").fill(word)
+            editor.locator("#run-button").click()
+            expect(editor.locator("#run-status")).to_have_text(
+                "Accepté", timeout=10_000
+            )
+        return None
+    if key == "ch03_test_refuses":
+        for word in ("ba", "abb", ""):
+            editor.locator("#word-input").fill(word)
+            editor.locator("#run-button").click()
+            expect(editor.locator("#run-status")).to_have_text(
+                "Refusé", timeout=10_000
+            )
+        return None
+    if key == "ch03_pas_a_pas":
+        editor.locator("#word-input").fill("aab")
+        editor.locator("#step-button").click()
+        for _ in range(3):
+            editor.locator("#next-step-button").click()
+        expect(editor.locator("#run-status")).to_have_text(
+            "Accepté", timeout=10_000
+        )
+        return None
+    if key == "ch03_palette":
+        operation = next(
+            item for item in catalog_operations(page, base_url)
+            if item["key"] == "minimize"
+        )
+        payload = operation_payload(operation, 3)
+        expected = request_json(page, f"{base_url}/api/execute", payload)
+        run_site_operation(page, operation, payload, expected, preserve_editor=True)
+        return None
+    if key in {"ch10_pytest", "ch10_doctests", "ch10_couverture", "ch10_git"}:
+        commands = {
+            "ch10_pytest": (
+                [sys.executable, "-m", "pytest"],
+                r"(\d+)\s+passed\b",
+                "nb_tests",
+            ),
+            "ch10_doctests": (
+                [sys.executable, "-m", "pytest", "--doctest-modules", "automata_extensions"],
+                r"(\d+)\s+passed\b",
+                "nb_doctests",
+            ),
+            "ch10_couverture": (
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "--cov=automata_extensions",
+                    "--cov=app",
+                    "--cov-report=term",
+                ],
+                r"TOTAL\s+\d+\s+\d+\s+(\d+%)",
+                "couverture",
+            ),
+            "ch10_git": (
+                ["git", "rev-list", "--count", "HEAD"],
+                r"^\s*(\d+)\s*$",
+                "nb_commits",
+            ),
+        }
+        command, pattern, value_key = commands[key]
+        output = run_terminal_command(
+            page, subprocess.list2cmdline(command), " ".join(command[1:])
+        )
+        match = re.search(pattern, output, re.MULTILINE)
+        if not match:
+            raise RuntimeError(
+                f"Impossible de lire {value_key} dans la sortie réelle de la commande."
+            )
+        return {value_key: match.group(1)}
+    return None
+
+
+def special_step(
+    key: str, narration: str, page: Page | None, docs_url: str
+) -> Step:
+    """Create one special narration step exactly as ordered in the JSON file."""
+    action = (
+        None
+        if page is None
+        else lambda current_page, base_url, step_key=key: special_action(
+            step_key, current_page, base_url
+        )
+    )
+    visual = special_visual(key, docs_url)
+    if key == "ch03_dessin_etats":
+        action_seconds = 8
+    elif key in {"ch03_dessin_initial_final", "ch03_validation"}:
+        action_seconds = 4
+    elif key in {"ch03_dessin_fleches", "ch03_dessin_boucles"}:
+        action_seconds = 12
+    elif key in {"ch03_test_acceptes", "ch03_test_refuses"}:
+        action_seconds = 12
+    elif key == "ch03_pas_a_pas":
+        action_seconds = 10
+    elif key == "ch03_palette":
+        action_seconds = 8
+    else:
+        action_seconds = 2
+    return Step(key, narration, visual, action_seconds, action)
 
 
 def parse_documentation_html(source: str) -> str:
@@ -1103,259 +1227,21 @@ def ensure_documentation_pdf() -> Path:
     return pdf_path
 
 
-def planned_chapter_seconds(target_minutes: float) -> dict[int, float]:
-    """Distribute the requested duration according to the given chapter targets."""
-    factor = target_minutes * 60 / BASE_SECONDS
-    return {
-        chapter.number: chapter.target_minutes * 60 * factor for chapter in CHAPTERS
-    }
-
-
 def build_plan(
-    operation_steps: dict[int, list[Step]],
-    target_minutes: float,
+    operations: list[dict[str, Any]],
+    base_url: str = "",
+    docs_url: str = "",
+    page: Page | None = None,
 ) -> dict[int, list[Step]]:
-    """Add narrated context until each chapter meets its target duration."""
-    result = intro_conclusion_steps()
-    for chapter_number, steps in operation_steps.items():
-        result[chapter_number].extend(steps)
-    result[3].extend(editor_tour_steps())
-    chapter_targets = planned_chapter_seconds(target_minutes)
-    remaining_candidates: dict[int, list[Step]] = {}
-    for chapter in CHAPTERS:
-        steps = result[chapter.number]
-        duration = sum(step.duration_seconds for step in steps)
-        candidates = chapter_theory(
-            chapter, operation_steps[chapter.number]
-        ) + make_fillers(chapter)
-        remaining_candidates[chapter.number] = candidates
-        while duration < chapter_targets[chapter.number]:
-            remaining = chapter_targets[chapter.number] - duration
-            fitting = [
-                step for step in candidates if step.duration_seconds <= remaining
-            ]
-            if not fitting:
-                break
-            filler = max(fitting, key=lambda step: step.duration_seconds)
-            steps.append(filler)
-            duration += filler.duration_seconds
-            candidates.remove(filler)
+    """Build the JSON narration plan and enforce its 31–58 minute budget."""
+    result = chapters_for_catalog(operations, base_url, docs_url, page)
     total = sum(step.duration_seconds for steps in result.values() for step in steps)
-    target_seconds = target_minutes * 60
-    for chapter in CHAPTERS:
-        if total >= target_seconds:
-            break
-        steps = result[chapter.number]
-        duration = sum(step.duration_seconds for step in steps)
-        chapter_limit = chapter_targets[chapter.number] + 15
-        candidates = remaining_candidates[chapter.number]
-        while total < target_seconds and duration < chapter_limit:
-            remaining = min(target_seconds - total, chapter_limit - duration)
-            fitting = [
-                step for step in candidates if step.duration_seconds <= remaining
-            ]
-            if not fitting:
-                break
-            filler = max(fitting, key=lambda step: step.duration_seconds)
-            steps.append(filler)
-            duration += filler.duration_seconds
-            total += filler.duration_seconds
-            candidates.remove(filler)
-    total = sum(step.duration_seconds for steps in result.values() for step in steps)
-    if total < MINIMUM_PLANNED_MINUTES * 60:
+    if not MINIMUM_PLANNED_SECONDS <= total <= MAXIMUM_PLANNED_SECONDS:
         raise RuntimeError(
-            f"Durée prévue {total / 60:.2f} min, sous le seuil obligatoire "
-            f"de {MINIMUM_PLANNED_MINUTES} min."
+            f"Durée prévue {total / 60:.2f} min hors de l’intervalle "
+            "autorisé [31 ; 58] minutes."
         )
     return result
-
-
-def make_fillers(chapter: Chapter) -> list[Step]:
-    """Build extra explanatory narration from project documentation prose."""
-    if chapter.number == 1:
-        source_text = (
-            "Ce projet vise à rendre les algorithmes observables et vérifiables. "
-            "La bibliothèque originale est conservée à part; les extensions "
-            "s’appuient sur ses types plutôt que de réécrire leurs fondations. "
-            "Les exemples sont déterministes, et les collections sont présentées "
-            "de façon stable quand l’API les transforme en texte. "
-            "La suite couvre les automates déterministes, non déterministes et "
-            "généralisés, sans prétendre implémenter les sujets marqués comme "
-            "non disponibles dans le suivi du projet."
-        )
-    elif chapter.number == 2:
-        source_text = (
-            "L’architecture place les algorithmes communs dans ExtendedFA et "
-            "répartit les comportements spécialisés dans les extensions DFA, "
-            "NFA et GNFA. Les mixins d’analyse, de conversion, de grammaire et "
-            "de visualisation sont conçus pour ne pas ajouter d’état mutable. "
-            "La hiérarchie suit le MRO réellement nécessaire à Python; elle "
-            "n’impose donc pas un ordre théorique qui rendrait les bases "
-            "incompatibles. Les signatures visibles sont celles du dépôt."
-        )
-    elif chapter.number == 3:
-        source_text = (
-            "Le canevas expose l’automate comme un graphe manipulable. Les "
-            "onglets séparent les documents ouverts, et le sélecteur indique "
-            "le type actif. La palette n’affiche que les commandes compatibles "
-            "avec ce type; les formulaires indiquent les arguments attendus. "
-            "Un mot peut être exécuté d’un seul coup ou étape par étape. "
-            "L’interface charge ses ressources localement et présente les "
-            "résultats dans le panneau latéral."
-        )
-    elif chapter.number == 4:
-        source_text = (
-            "Un parcours ne doit pas confondre l’existence d’un chemin avec "
-            "l’acceptation d’un mot. L’accessibilité part de l’état initial; "
-            "la coaccessibilité repart des états finaux sur le graphe inversé. "
-            "Leur intersection identifie les états utiles. Les états isolés ou "
-            "inaccessibles constituent des cas de structure importants. "
-            "Pour la finitude, il faut rechercher un cycle utile qui consomme "
-            "au moins un symbole, car une boucle epsilon seule ne crée pas "
-            "une infinité de mots distincts."
-        )
-    elif chapter.number == 5:
-        source_text = (
-            "Le produit de deux DFA explore seulement les paires accessibles, "
-            "plutôt que toutes les combinaisons abstraitement possibles. "
-            "L’acceptation de chaque paire dépend de l’opérateur choisi. "
-            "Un alphabet partiel doit être normalisé avec un état puits avant "
-            "certaines comparaisons; dans l’éditeur, les deux alphabets sont "
-            "étendus à leur union. La recherche en largeur permet de trouver "
-            "un témoin de longueur minimale. L’isomorphisme compare les graphes, "
-            "ce qui est différent de l’équivalence de leurs langages."
-        )
-    elif chapter.number == 6:
-        source_text = (
-            "Deux états sont équivalents si aucun suffixe ne permet de les "
-            "distinguer du point de vue de l’acceptation. Une partition initiale "
-            "sépare états finaux et non finaux; les transitions raffinent "
-            "ensuite les blocs. Les états inaccessibles ne représentent pas "
-            "de nouveaux résiduels utiles. Le projet expose les paires "
-            "distinguables et les classes afin de rendre ce raisonnement "
-            "inspectable, puis peut déléguer la minimisation au Hopcroft "
-            "d’automata-lib."
-        )
-    elif chapter.number == 7:
-        source_text = (
-            "Un NFA représente un ensemble de configurations plutôt qu’un "
-            "unique état courant. Une transition epsilon ajoute des états "
-            "sans consommer de symbole; la fermeture doit donc être propagée "
-            "avant et après chaque lecture. L’élimination epsilon ajuste les "
-            "transitions et les états finaux pour conserver le langage. "
-            "La déterminisation encode un ensemble de NFA-états comme un "
-            "état du DFA, et seuls les sous-ensembles atteignables sont créés."
-        )
-    elif chapter.number == 8:
-        source_text = (
-            "Les expressions suivent une grammaire régulière définie par le "
-            "parseur du projet. Les fragments de Thompson combinent concaténation, "
-            "union et étoile avec des arcs epsilon. Les dérivées forment des "
-            "résiduels; leur nombre peut croître rapidement. À l’inverse, "
-            "l’élimination d’états met à jour les étiquettes des chemins "
-            "entre états restants. La taille des expressions peut exploser, "
-            "même lorsque le nombre d’états initial est modeste."
-        )
-    elif chapter.number == 9:
-        source_text = (
-            "Une production régulière a la forme A vers aB, A vers a, ou "
-            "A vers epsilon. Chaque non-terminal devient un état et les "
-            "productions décrivent des transitions ou une terminaison. "
-            "La conversion dans l’autre sens crée des règles depuis les "
-            "transitions et ajoute une production vide si l’état de départ "
-            "est final. Un arbre de dérivation rend visible l’enchaînement "
-            "des règles pour un mot donné."
-        )
-    elif chapter.number == 10:
-        source_text = (
-            "La couverture porte sur les extensions et les services de "
-            "l’application; le dossier de la bibliothèque amont en est exclu. "
-            "Les doctests vérifient également les exemples intégrés aux "
-            "docstrings. La suite navigateur utilise des données fixes et "
-            "contrôle les erreurs JavaScript ainsi que les réponses HTTP. "
-            "L’historique Git permet de situer les lots, tandis que README, "
-            "LICENSE et NOTICE explicitent l’installation et les licences."
-        )
-    else:
-        source_text = (
-            "Le parcours termine en rappelant les limites annoncées dans "
-            "STATUS.md. Les opérations démontrées ne remplacent ni les "
-            "preuves formelles ni les validations automatiques. La séparation "
-            "des chapitres facilite une correction ciblée: une erreur ne "
-            "nécessite pas de refaire toutes les autres captures. "
-            "L’assemblage final est une étape distincte et peut être relancé "
-            "une fois les onze vidéos disponibles."
-        )
-    supplemental = (
-        (
-            "Une démonstration choisit des entrées finies et reproductibles. "
-            "La réponse calculée illustre le comportement de la méthode sur ces "
-            "entrées, tandis que les tests explorent aussi des cas limites. "
-            "Il faut donc distinguer un exemple observé d’une preuve générale."
-        ),
-        (
-            "Les complexités décrivent comment le coût évolue quand augmentent "
-            "les états, les transitions, l’alphabet ou la longueur du mot. "
-            "Le pire cas peut être plus coûteux que l’exemple montré, notamment "
-            "lorsqu’une conversion construit un ensemble de sous-ensembles."
-        ),
-        (
-            f"Dans « {chapter.title} », le commentaire oral relie le principe "
-            "aux données affichées, puis rappelle une limite de l’approche. "
-            "Les résultats issus du catalogue sont injectés depuis l’API, et "
-            "le texte ne substitue pas une valeur prévue à la réponse réelle."
-        ),
-        (
-            "La comparaison avec automata-lib sert d’oracle lorsque la "
-            "bibliothèque amont fournit déjà la transformation. Pour les "
-            "autres cas, les tests peuvent comparer les langages sur tous les "
-            "mots jusqu’à une borne annoncée. Chaque stratégie vérifie une "
-            "propriété différente et ne doit pas être présentée comme une "
-            "preuve plus forte qu’elle ne l’est."
-        ),
-        (
-            "Un automate vide, un état unique, des états inaccessibles et "
-            "un état puits sont des configurations qui changent les détails "
-            "d’implémentation. Elles sont utiles pour tester les frontières "
-            "d’un algorithme, pas seulement son cas nominal. La suite de tests "
-            "du dépôt recense ces situations avec les résultats attendus."
-        ),
-        (
-            "Le rythme de cette étape suit la quantité de texte à prononcer, "
-            "à environ deux virgule trois mots par seconde, avec une seconde "
-            "de marge. Les actions visuelles ont aussi une durée minimale. "
-            "Le scénario privilégie donc une explication parlée plutôt qu’un "
-            "écran laissé immobile pour atteindre la durée."
-        ),
-    )
-    source_text = f"{source_text} {' '.join(supplemental)}"
-    sentences = re.split(r"(?<=[.!?])\s+", source_text.strip())
-    output: list[Step] = []
-    for index in range(0, len(sentences), 3):
-        group = sentences[index : index + 3]
-        if len(group) < 3:
-            break
-        narration = " ".join(group)
-        output.append(
-            text_step(
-                f"Approfondissement — {chapter.title}",
-                narration,
-                minimum_action=2,
-            )
-        )
-    for narration in (
-        "Le résultat est réel. La réponse vient de l’API. Le code reste visible.",
-        "Les limites sont précisées. Le résultat complet s’affiche. Les tests le vérifient.",
-        "La complexité est montrée. Les entrées restent fixes. La sortie est vérifiable.",
-    ):
-        output.append(
-            text_step(
-                f"Rappel — {chapter.title}",
-                narration,
-                minimum_action=2,
-            )
-        )
-    return output
 
 
 def _is_compact_stage(visual_html: str) -> bool:
@@ -1386,38 +1272,44 @@ def stage_html(title: str, visual_html: str, subtitle: str, editor_url: str) -> 
       <span id="cursor">➤</span>{_STAGE_SCRIPT}</body></html>"""
 
 
-def stage_for_step(page: Page, chapter: Chapter, step: Step, editor_url: str) -> None:
+def stage_for_step(
+    page: Page,
+    chapter: Chapter,
+    step: Step,
+    editor_url: str,
+    narration: str,
+) -> None:
     """Update chapter, visible action, and exact narration subtitle."""
     content = stage_html(
         f"Chapitre {chapter.number:02d} — {chapter.title}",
         step.visual_html,
-        step.narration,
+        narration,
         editor_url,
     )
-    editor_tour = chapter.number == 3 and step.title == "Simulation et palette"
     compact_stage = _is_compact_stage(step.visual_html)
+    site_result = not step.visual_html
     if page.locator("#stage").count():
         page.evaluate(
-            """({title, visual, narration, editorTour, compactStage}) => {
+            """({title, visual, narration, siteResult, compactStage}) => {
               document.querySelector('#chapter-title').textContent = title;
               document.querySelector('#stage').innerHTML = visual;
               document.querySelector('#subtitle').textContent = narration;
-              document.body.classList.toggle('editor-tour', editorTour);
+              document.body.classList.toggle('site-result', siteResult);
               document.body.classList.toggle('compact-stage', compactStage);
             }""",
             {
                 "title": f"Chapitre {chapter.number:02d} — {chapter.title}",
                 "visual": step.visual_html,
-                "narration": step.narration,
-                "editorTour": editor_tour,
+                "narration": narration,
+                "siteResult": site_result,
                 "compactStage": compact_stage,
             },
         )
     else:
         page.set_content(content, wait_until="domcontentloaded")
         page.evaluate(
-            "editorTour => document.body.classList.toggle('editor-tour', editorTour)",
-            editor_tour,
+            "siteResult => document.body.classList.toggle('site-result', siteResult)",
+            site_result,
         )
     page.locator("#editor").wait_for(state="attached")
     page.wait_for_timeout(250)
@@ -1436,43 +1328,6 @@ def smooth_mouse(page: Page, step_number: int) -> None:
         {"x": x, "y": y},
     )
     page.mouse.move(x, y, steps=18)
-
-
-def source_chapter_steps() -> list[Step]:
-    """Display the requested real source files and the documented complexity."""
-    base = ROOT / "automata_extensions" / "fa"
-    return [
-        source_step(
-            base / "base.py",
-            "ExtendedFA — héritage réel",
-            (
-                "Ce fichier définit ExtendedFA au-dessus de FA et combine les "
-                "quatre mixins du projet. La classe de base ne redéfinit pas "
-                "l’initialisation de l’automate. La hiérarchie affichée est "
-                "celle du code source actuel."
-            ),
-        ),
-        source_step(
-            base / "mixins" / "analyse.py",
-            "AnalyseMixin — un parcours documenté",
-            (
-                "Le mixin expose des parcours génériques du graphe sans "
-                "conserver d’état de visite entre les appels. Le DFS itératif "
-                "utilise une pile explicite et un ensemble visité. Son "
-                "implémentation et son exemple doctest sont visibles ici."
-            ),
-        ),
-        source_step(
-            base / "dfa.py",
-            "Docstring de minimisation et complexité",
-            (
-                "La méthode minimize délègue à Hopcroft dans automata-lib. "
-                "Sa docstring précise les paramètres, le type retourné, "
-                "la complexité et les références. Je fais défiler le code "
-                "lentement pour garder ces sections lisibles."
-            ),
-        ),
-    ]
 
 
 def words_per_chapter(plan: dict[int, list[Step]]) -> int:
@@ -1563,18 +1418,16 @@ def write_outputs(
     (VIDEO_DIR / "chapitres.txt").write_text(
         "\n".join(chapter_lines) + "\n", encoding="utf-8"
     )
-    intro = next(chapter for chapter in CHAPTERS if chapter.number == 1)
-    conclusion = next(chapter for chapter in CHAPTERS if chapter.number == 11)
     texts = [
         "# Introduction et conclusion",
         "",
         "## Introduction",
         "",
-        intro.intro,
+        *[step.narration for step in plan[1]],
         "",
         "## Conclusion",
         "",
-        conclusion.intro,
+        *[step.narration for step in plan[11]],
         "",
     ]
     (VIDEO_DIR / "intro_conclusion.md").write_text("\n".join(texts), encoding="utf-8")
@@ -1679,20 +1532,55 @@ def record_chapter(
     page = context.new_page()
     errors = install_browser_checks(page)
     actual: dict[tuple[int, int], float] = {}
+    runtime_values: dict[str, str] = {}
     video_path: Path | None = None
     try:
         for index, step in enumerate(steps):
             started = time.monotonic()
+            duration_started = started
+            unresolved = {
+                field_name
+                for _, field_name, _, _ in Formatter().parse(step.narration)
+                if field_name and field_name not in runtime_values
+            }
+            if unresolved and step.action is None:
+                narration = resolve_narration(
+                    step.narration, runtime_values=runtime_values
+                )
+            elif unresolved:
+                narration = ""
+            else:
+                narration = resolve_narration(
+                    step.narration, runtime_values=runtime_values
+                )
             stage_for_step(
                 page,
                 chapter,
                 step,
                 f"{base_url}/",
+                narration,
             )
             smooth_mouse(page, index)
             if step.action is not None:
-                step.action(page, base_url)
-            remaining = step.duration_seconds - (time.monotonic() - started)
+                action_values = step.action(page, base_url)
+                if action_values:
+                    runtime_values.update(action_values)
+                narration = resolve_narration(
+                    step.narration, runtime_values=runtime_values
+                )
+                page.locator("#subtitle").evaluate(
+                    "(element, text) => { element.textContent = text; }",
+                    narration,
+                )
+                step.narration = narration
+                step.duration_seconds = step_duration(
+                    narration, step.minimum_action_seconds
+                )
+                if unresolved:
+                    duration_started = time.monotonic()
+            remaining = step.duration_seconds - (
+                time.monotonic() - duration_started
+            )
             if remaining > 0:
                 page.wait_for_timeout(remaining * 1000)
             actual[(chapter.number, index)] = max(0.0, time.monotonic() - started)
@@ -1811,13 +1699,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         )
     )
     parser.add_argument(
-        "--cible-minutes",
-        type=float,
-        default=34,
-        help=(
-            "durée planifiée des étapes, répartie selon les onze chapitres "
-            "(défaut : 34 min)"
-        ),
+        "--dry-run",
+        action="store_true",
+        help="valider le catalogue et calculer le minutage sans navigateur",
     )
     parser.add_argument(
         "--chapitre",
@@ -1831,16 +1715,50 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="concaténer les onze fichiers chapitre-XX.webm dans demo.mp4",
     )
-    args = parser.parse_args(argv)
-    if args.cible_minutes <= 0 or not math.isfinite(args.cible_minutes):
-        parser.error("--cible-minutes doit être un nombre positif et fini.")
-    if args.cible_minutes < MINIMUM_PLANNED_MINUTES:
-        parser.error(f"La durée prévue minimale est {MINIMUM_PLANNED_MINUTES} minutes.")
-    return args
+    return parser.parse_args(argv)
+
+
+def dry_run() -> None:
+    """Validate JSON coverage and print durations and documented complexities."""
+    operations = catalog_operations()
+    plan = build_plan(operations)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+    total = sum(step.duration_seconds for steps in plan.values() for step in steps)
+    print("Durée prévue par chapitre (mots / 2,3 + temps d’action)")
+    print("| Chapitre | Mots | Actions (s) | Durée |")
+    print("|---|---:|---:|---:|")
+    for chapter in CHAPTERS:
+        steps = plan[chapter.number]
+        words = sum(word_count(step.narration) for step in steps)
+        actions = sum(step.minimum_action_seconds for step in steps)
+        duration = sum(step.duration_seconds for step in steps)
+        print(
+            f"| {chapter.number:02d}. {chapter.title} | {words} | "
+            f"{actions:.0f} | {format_clock(duration)} |"
+        )
+    print(
+        f"| Total | {words_per_chapter(plan)} | "
+        f"{sum(step.minimum_action_seconds for steps in plan.values() for step in steps):.0f} "
+        f"| {total / 60:.2f} min |"
+    )
+    print("\nComplexité dite vs docstring de la méthode")
+    print("| Opération | Complexité dite | Docstring |")
+    print("|---|---|---|")
+    for chapter_number, keys in NARRATION["chapitres_operations"].items():
+        for key in keys:
+            spoken = NARRATION["operations"][key]["complexite"].replace("|", "\\|")
+            documented = complexity_docstring(
+                next(operation for operation in operations if operation["key"] == key)
+            ).replace("|", "\\|")
+            print(f"| `{key}` | {spoken} | {documented} |")
 
 
 def run(args: argparse.Namespace) -> int:
     """Start services, prepare output, record selected chapters, and report totals."""
+    if args.dry_run:
+        dry_run()
+        return 0
     if args.assembler:
         result = assemble_chapters()
         print(f"Vidéo assemblée : {result.relative_to(ROOT)}")
@@ -1863,14 +1781,7 @@ def run(args: argparse.Namespace) -> int:
             preflight = browser.new_page(viewport={"width": 1920, "height": 1080})
             preflight_errors = install_browser_checks(preflight)
             operations = catalog_operations(preflight, base_url)
-            doc_data = documentation_operation_data()
-            operation_steps = chapters_for_catalog(
-                operations, base_url, preflight, doc_data
-            )
-            operation_steps[2].extend(source_chapter_steps())
-            operation_steps[3].extend(editor_tour_steps())
-            operation_steps[10].extend(quality_steps(docs_url, pdf_path))
-            plan = build_plan(operation_steps, args.cible_minutes)
+            plan = build_plan(operations, base_url, docs_url, preflight)
             selected = (
                 [chapter for chapter in CHAPTERS if chapter.number == args.chapitre]
                 if args.chapitre
@@ -1882,11 +1793,6 @@ def run(args: argparse.Namespace) -> int:
                 "(hors temps réel des commandes); "
                 f"{words_per_chapter(plan)} mots; {len(operations)} opérations."
             )
-            if (
-                sum(step.duration_seconds for steps in plan.values() for step in steps)
-                < MINIMUM_PLANNED_MINUTES * 60
-            ):
-                raise RuntimeError("La durée calculée est inférieure à 31 minutes.")
             if preflight_errors:
                 raise RuntimeError(
                     "Erreur navigateur pendant la préparation: "

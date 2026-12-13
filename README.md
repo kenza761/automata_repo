@@ -99,8 +99,8 @@ Enregistrer toute la démonstration, rejouer uniquement le chapitre 6, puis
 assembler les onze chapitres :
 
 ```shell
+python scripts/record_demo.py --dry-run
 python scripts/record_demo.py
-python scripts/record_demo.py --cible-minutes 34
 python scripts/record_demo.py --chapitre 6
 python scripts/record_demo.py --assembler
 ```
