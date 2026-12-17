@@ -120,6 +120,9 @@ _STYLE = """
   * { box-sizing: border-box; }
   html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
   body { background: #101522; color: #e8edf7; cursor: none; }
+  body:not(.show-overlays) #chapter-title,
+  body:not(.show-overlays) #stage,
+  body:not(.show-overlays) #subtitle { display: none; }
   #editor { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
   #chapter-title { position: fixed; z-index: 20; top: 62px; left: 42px;
     padding: 14px 22px; background: #111827ee; border: 1px solid #53627a;
@@ -1257,10 +1260,26 @@ def _is_compact_stage(visual_html: str) -> bool:
     )
 
 
-def stage_html(title: str, visual_html: str, subtitle: str, editor_url: str) -> str:
+def stage_html(
+    title: str,
+    visual_html: str,
+    subtitle: str,
+    editor_url: str,
+    show_text_overlays: bool = False,
+) -> str:
     """Create a full-screen demo stage over the real local visual editor."""
     compact_stage = _is_compact_stage(visual_html)
-    body_class = ' class="compact-stage"' if compact_stage else ""
+    body_classes = [
+        class_name
+        for enabled, class_name in (
+            (compact_stage, "compact-stage"),
+            (show_text_overlays, "show-overlays"),
+        )
+        if enabled
+    ]
+    body_class = (
+        f' class="{" ".join(body_classes)}"' if body_classes else ""
+    )
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>{html.escape(title)}</title>{_STYLE}</head><body{body_class}>
@@ -1278,6 +1297,7 @@ def stage_for_step(
     step: Step,
     editor_url: str,
     narration: str,
+    show_text_overlays: bool = False,
 ) -> None:
     """Update chapter, visible action, and exact narration subtitle."""
     content = stage_html(
@@ -1285,6 +1305,7 @@ def stage_for_step(
         step.visual_html,
         narration,
         editor_url,
+        show_text_overlays,
     )
     compact_stage = _is_compact_stage(step.visual_html)
     site_result = not step.visual_html
@@ -1519,6 +1540,7 @@ def record_chapter(
     base_url: str,
     docs_url: str,
     strict_errors: bool = True,
+    show_text_overlays: bool = False,
 ) -> dict[tuple[int, int], float]:
     """Record a chapter in its own viewport and video-enabled browser context."""
     chapter_dir = SEGMENT_DIR / f"chapitre-{chapter.number:02d}"
@@ -1559,6 +1581,7 @@ def record_chapter(
                 step,
                 f"{base_url}/",
                 narration,
+                show_text_overlays,
             )
             smooth_mouse(page, index)
             if step.action is not None:
@@ -1704,6 +1727,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="valider le catalogue et calculer le minutage sans navigateur",
     )
     parser.add_argument(
+        "--sous-titres",
+        action="store_true",
+        help="afficher les sous-titres et les panneaux de texte",
+    )
+    parser.add_argument(
         "--chapitre",
         type=int,
         choices=range(1, 12),
@@ -1807,6 +1835,7 @@ def run(args: argparse.Namespace) -> int:
                         plan[chapter.number],
                         base_url,
                         docs_url,
+                        show_text_overlays=args.sous_titres,
                     )
                 )
             browser.close()
