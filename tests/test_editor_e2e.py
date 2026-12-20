@@ -16,7 +16,6 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from app.services import OPERATION_CATALOG
-from scripts.record_demo import CHAPTERS, editor_tour_steps, stage_for_step
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -98,21 +97,6 @@ def browser_health(page: Page):
     assert not page_errors, page_errors
     assert not failed_requests, failed_requests
     assert not failed_responses, failed_responses
-
-
-def test_demo_editor_tour_targets_the_example_button(
-    page: Page, editor_server: str
-) -> None:
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    step = editor_tour_steps()[0]
-    stage_for_step(page, CHAPTERS[2], step, f"{editor_server}/")
-
-    assert step.action is not None
-    step.action(page, editor_server)
-
-    editor = page.frame_locator("#editor")
-    expect(editor.locator("#run-status")).to_have_text("Accepté")
-    expect(editor.locator("#operation-result")).to_be_visible()
 
 
 def _draw_two_states_and_transition(

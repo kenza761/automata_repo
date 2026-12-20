@@ -27,7 +27,9 @@ from typing import Any
 from playwright.sync_api import (
     Browser,
     BrowserContext,
+    Locator,
     Page,
+    Request,
     expect,
     sync_playwright,
 )
@@ -43,6 +45,9 @@ RECOVERY_DIR = VIDEO_DIR / "reprise"
 WORDS_PER_SECOND = 2.3
 MINIMUM_PLANNED_SECONDS = 31 * 60
 MAXIMUM_PLANNED_SECONDS = 58 * 60
+_RUNTIME_NARRATION_KEYS = frozenset(
+    {"nb_tests", "nb_doctests", "couverture", "nb_commits"}
+)
 
 
 @dataclass(frozen=True)
@@ -511,6 +516,18 @@ def resolve_narration(
         raise RuntimeError(f"Impossible de résoudre la narration « {text} »: {error}") from error
 
 
+def _unresolved_runtime_placeholders(
+    text: str, runtime_values: dict[str, str]
+) -> set[str]:
+    """Find runtime-only placeholders without parsing braces in inserted results."""
+    return {
+        field_name
+        for _, field_name, _, _ in Formatter().parse(text)
+        if field_name in _RUNTIME_NARRATION_KEYS
+        and field_name not in runtime_values
+    }
+
+
 def complexity_docstring(operation: dict[str, Any]) -> str:
     """Read the Complexity section from the method or function docstring."""
     from app import services
@@ -936,7 +953,7 @@ def special_action(
     if key == "ch03_dessin_initial_final":
         editor.locator("#tool-select").click()
         canvas = editor.locator("#cy")
-        canvas.dblclick(position={"x": 1050, "y": 330})
+        _click_canvas_state(canvas, "q2", double_click=True)
         editor.locator("#state-dialog").wait_for(state="visible")
         editor.locator("#state-initial").uncheck()
         editor.locator("#state-final").check()
@@ -944,7 +961,6 @@ def special_action(
         return None
     if key in {"ch03_dessin_fleches", "ch03_dessin_boucles"}:
         canvas = editor.locator("#cy")
-        points = {"q0": (330, 330), "q1": (690, 230), "q2": (1050, 330)}
         edges = (
             (
                 ("q0", "q1", "a"),
@@ -957,8 +973,8 @@ def special_action(
         )
         editor.locator("#tool-transition").click()
         for source, target, symbol in edges:
-            canvas.click(position={"x": points[source][0], "y": points[source][1]})
-            canvas.click(position={"x": points[target][0], "y": points[target][1]})
+            _click_canvas_state(canvas, source)
+            _click_canvas_state(canvas, target)
             editor.locator("#transition-dialog").wait_for(state="visible")
             editor.locator("#transition-labels").fill(symbol)
             editor.locator('#transition-form button[type="submit"]').click()
@@ -1043,6 +1059,35 @@ def special_action(
             )
         return {value_key: match.group(1)}
     return None
+
+
+def _click_canvas_state(
+    canvas: Locator, state_id: str, *, double_click: bool = False
+) -> None:
+    """Click a state at its current rendered position in the Cytoscape canvas."""
+    position = canvas.evaluate(
+        """(container, id) => {
+          const cy = container._cyreg?.cy;
+          if (!cy) throw new Error("Instance Cytoscape introuvable.");
+          const node = cy.getElementById(id);
+          if (node.empty()) throw new Error(`État introuvable : ${id}.`);
+          return node.renderedPosition();
+        }""",
+        state_id,
+    )
+    if double_click:
+        canvas.dblclick(position=position)
+    else:
+        canvas.click(position=position)
+
+
+def _is_expected_extension_abort(url: str, failure: str | None) -> bool:
+    """Recognize Chrome's cancelled built-in extension requests."""
+    return (
+        url.startswith("chrome-extension://")
+        and failure is not None
+        and "ERR_ABORTED" in failure
+    )
 
 
 def special_step(
@@ -1507,6 +1552,14 @@ def launch_docs_server() -> tuple[ThreadingHTTPServer, str]:
 def install_browser_checks(page: Page) -> list[str]:
     """Collect browser errors which must fail the current recording."""
     errors: list[str] = []
+
+    def on_request_failed(request: Request) -> None:
+        if _is_expected_extension_abort(request.url, request.failure):
+            return
+        errors.append(
+            f"requestfailed: {request.method} {request.url} {request.failure}"
+        )
+
     page.on(
         "console",
         lambda message: (
@@ -1516,12 +1569,7 @@ def install_browser_checks(page: Page) -> list[str]:
         ),
     )
     page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
-    page.on(
-        "requestfailed",
-        lambda request: errors.append(
-            f"requestfailed: {request.method} {request.url} {request.failure}"
-        ),
-    )
+    page.on("requestfailed", on_request_failed)
     page.on(
         "response",
         lambda response: (
@@ -1560,11 +1608,9 @@ def record_chapter(
         for index, step in enumerate(steps):
             started = time.monotonic()
             duration_started = started
-            unresolved = {
-                field_name
-                for _, field_name, _, _ in Formatter().parse(step.narration)
-                if field_name and field_name not in runtime_values
-            }
+            unresolved = _unresolved_runtime_placeholders(
+                step.narration, runtime_values
+            )
             if unresolved and step.action is None:
                 narration = resolve_narration(
                     step.narration, runtime_values=runtime_values
@@ -1572,9 +1618,7 @@ def record_chapter(
             elif unresolved:
                 narration = ""
             else:
-                narration = resolve_narration(
-                    step.narration, runtime_values=runtime_values
-                )
+                narration = step.narration
             stage_for_step(
                 page,
                 chapter,
@@ -1588,9 +1632,10 @@ def record_chapter(
                 action_values = step.action(page, base_url)
                 if action_values:
                     runtime_values.update(action_values)
-                narration = resolve_narration(
-                    step.narration, runtime_values=runtime_values
-                )
+                if unresolved:
+                    narration = resolve_narration(
+                        step.narration, runtime_values=runtime_values
+                    )
                 page.locator("#subtitle").evaluate(
                     "(element, text) => { element.textContent = text; }",
                     narration,
